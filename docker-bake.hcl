@@ -4,7 +4,7 @@
 #     docker buildx bake android        # one image (and what it is built on)
 #
 # The images build on each other (base -> android -> android-emulator,
-# base -> python). `FROM base` in a Dockerfile is resolved to the `base`
+# base -> python -> ansible). `FROM base` in a Dockerfile is resolved to the `base`
 # target of this file through `contexts`, not pulled from a registry, so a
 # change to base is tested together with everything built on it, and the
 # images pushed from one run share their lower layers byte for byte.
@@ -33,7 +33,7 @@ function "tags" {
 }
 
 group "default" {
-  targets = ["base", "android", "android-emulator", "python"]
+  targets = ["base", "android", "android-emulator", "python", "ansible"]
 }
 
 target "_common" {
@@ -82,5 +82,15 @@ target "python" {
   tags     = tags("python")
   labels = {
     "org.opencontainers.image.description" = "base + uv + Python 3.12 + build tools"
+  }
+}
+
+target "ansible" {
+  inherits = ["_common"]
+  context  = "images/ansible"
+  contexts = { python = "target:python" }
+  tags     = tags("ansible")
+  labels = {
+    "org.opencontainers.image.description" = "python + QEMU/cloud-image tools, asciidoctor, kramdown-asciidoc, gitleaks, for the Ansible repositories"
   }
 }

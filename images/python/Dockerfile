@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
 # python: uv and a managed Python, for the Python repositories
-# (AutomaticRecordDigitalizer, trner, ansible-workstation, ansible-drehtuer).
+# (AutomaticRecordDigitalizer, trner), and the base of the ansible image.
 #
 # uv installs the Python each project asks for (`requires-python`,
 # `.python-version`), so one image serves all of them: 3.12, which all of
@@ -39,7 +39,8 @@ RUN apt-get update \
         libssl-dev \
         python3 \
         python3-venv \
-        # For Ansible: the synchronize module and password-based SSH.
+        # The synchronize module and password-based SSH, which Ansible
+        # needs; small enough to have wherever Python is.
         rsync \
         sshpass \
  && rm -rf /var/lib/apt/lists/*
