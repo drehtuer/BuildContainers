@@ -146,6 +146,21 @@ jobs:
           cd probe
           uv run python -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version; print(sys.version)'
 
+      # The Ansible repositories pin 3.14 in .python-version (ansible-core
+      # 2.22 needs 3.13+) and rely on Ubuntu's python3 for it. Downloads are
+      # off, so this fails if a new base image ships another python3 instead
+      # of uv quietly fetching 3.14 on every first use.
+      - name: uv finds Ubuntu's Python 3.14
+        if: ${{ matrix.image == 'python' || matrix.image == 'ansible' }}
+        env:
+          UV_PYTHON_DOWNLOADS: never
+        run: |
+          set -eu
+          cd "$(mktemp -d)"
+          uv init --quiet --python 3.14 probe
+          cd probe
+          uv run python -c 'import os, sys; assert sys.version_info[:2] == (3, 14), sys.version; base = os.path.realpath(sys._base_executable); assert base.startswith("/usr/bin/"), base; print(sys.version, base)'
+
       - name: Ansible tooling is there
         if: ${{ matrix.image == 'ansible' }}
         run: |
