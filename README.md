@@ -26,7 +26,9 @@ ubuntu:26.04
    ├─ android         JDK 21, Android SDK: platforms 37.0/37.1/37.2,
    │  │               build-tools 36.0.0/37.0.0, platform-tools
    │  └─ android-emulator   + emulator + system image API 37 ATD (x86_64)
-   └─ python          uv, Python 3.12 (uv-managed), build-essential
+   └─ python          uv, Python 3.12 (uv-managed), build-essential, rsync, sshpass
+      └─ ansible      + QEMU, cloud-image-utils, socat, asciidoctor,
+                        kramdown-asciidoc, gitleaks
 ```
 
 | Image | Adds (uncompressed) | For |
@@ -34,10 +36,11 @@ ubuntu:26.04
 | `base` | 0.7 GB | starting point of the others; rarely used directly |
 | `android` | 1.7 GB | building and unit-testing the Android apps; their CI |
 | `android-emulator` | 3.6 GB | devcontainers that run instrumented tests on an emulator |
-| `python` | 0.5 GB | the Python and Ansible repositories, and their CI |
+| `python` | 0.5 GB | the Python repositories, and their CI |
+| `ansible` | 0.2 GB | the Ansible repositories: lint, molecule, test VMs, docs |
 
-Each image stores only what it adds; the layers below are shared. All four
-together are about 6.5 GB on disk.
+Each image stores only what it adds; the layers below are shared. All five
+together are about 6.7 GB on disk.
 
 Not here, deliberately:
 
@@ -45,13 +48,12 @@ Not here, deliberately:
   (see [Building from the host](#building-from-the-host)); the images hold
   only what a build needs.
 - **Gradle.** Every repository brings its wrapper.
-- **Project tools** such as ruff, ansible-lint, yamllint, molecule or detekt.
-  They come from each project's lock file or build, so every repository picks
-  its own versions and Renovate updates them there. That is also why there is
-  no `ansible` image: the Ansible repositories need different ansible-core
-  versions (ansible-github below 2.19, ansible-workstation 2.21), and
-  `uv sync` installs a project's tools from the shared `uv-cache` in seconds.
-  What Python cannot install, `rsync` and `sshpass`, is in `python`.
+- **Project tools** such as ruff, ansible-core, ansible-lint, yamllint,
+  molecule or detekt. They come from each project's lock file or build, so a
+  repository moves to a new version when it is ready and Renovate updates
+  them there; `uv sync` installs them from the shared `uv-cache` in seconds.
+  The `ansible` image holds only what pip cannot install: QEMU for test VMs,
+  the Ruby doc tools, gitleaks.
 - **FreeToken's CUDA image.** Nothing to share.
 
 ### Tags

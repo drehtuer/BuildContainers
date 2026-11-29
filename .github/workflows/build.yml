@@ -94,7 +94,7 @@ jobs:
           {
             echo "| Image | Digest |"
             echo "| --- | --- |"
-            for i in base android android-emulator python; do
+            for i in base android android-emulator python ansible; do
               d="$(docker buildx imagetools inspect "ghcr.io/drehtuer/${i}:latest" --format '{{json .Manifest.Digest}}' | tr -d '"')"
               echo "| \`ghcr.io/drehtuer/${i}:latest\` | \`${d}\` |"
             done
@@ -112,7 +112,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [android, python]
+        image: [android, python, ansible]
     container:
       image: ghcr.io/drehtuer/${{ matrix.image }}:${{ needs.build.outputs.date-tag }}
     steps:
@@ -138,10 +138,20 @@ jobs:
           touch "${ANDROID_HOME}/.probe" && rm "${ANDROID_HOME}/.probe"
 
       - name: uv provides Python 3.12
-        if: ${{ matrix.image == 'python' }}
+        if: ${{ matrix.image == 'python' || matrix.image == 'ansible' }}
         run: |
           set -eu
           cd "$(mktemp -d)"
           uv init --quiet --python 3.12 probe
           cd probe
           uv run python -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version; print(sys.version)'
+
+      - name: Ansible tooling is there
+        if: ${{ matrix.image == 'ansible' }}
+        run: |
+          set -eu
+          qemu-system-x86_64 --version
+          cloud-localds --help > /dev/null
+          asciidoctor --version
+          kramdoc --version
+          gitleaks version

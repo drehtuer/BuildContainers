@@ -13,6 +13,7 @@
 # hadolint ignore=DL3006
 FROM android
 
+# Installing needs root; the image goes back to builder at the end.
 # hadolint ignore=DL3002
 USER root
 
@@ -28,6 +29,8 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # The emulator's runtime libraries; it runs headless (-no-window), so no X
 # server is needed, only the libraries it links against.
+# DL3008: apt packages are deliberately not pinned. The weekly rebuild is what
+# brings Ubuntu's security updates; the base image's digest pins the release.
 # hadolint ignore=DL3008
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
