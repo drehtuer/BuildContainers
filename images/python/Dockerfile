@@ -1,0 +1,49 @@
+# syntax=docker/dockerfile:1
+#
+# python: uv and a managed Python, for the Python repositories
+# (AutomaticRecordDigitalizer, trner, ansible-workstation, ansible-drehtuer).
+#
+# uv installs the Python each project asks for (`requires-python`,
+# `.python-version`), so one image serves all of them: 3.12, which all of
+# them currently use, is preinstalled; another version is downloaded by uv on
+# first use. Project tools (ruff, ansible, molecule, ...) come from each
+# project's own lock file, not from here.
+
+# `base`/`android` is the bake target of that name (docker-bake.hcl), not an
+# image from a registry, so it has no tag to pin.
+# hadolint ignore=DL3006
+FROM base
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+ARG PYTHON_VERSIONS="3.12"
+
+ENV UV_PYTHON_INSTALL_DIR=/opt/uv/python \
+    # The uv cache usually sits on a volume, the project on a bind mount:
+    # hard links do not work across the two.
+    UV_LINK_MODE=copy \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# A C toolchain and headers for the sdists that have no wheel.
+# hadolint ignore=DL3008
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+        build-essential \
+        libffi-dev \
+        libssl-dev \
+        python3 \
+        python3-venv \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY --from=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f \
+     /uv /uvx /usr/local/bin/
+
+# Group-writable, so uv can add a Python version for `dev` as well as root.
+# hadolint ignore=SC2086
+RUN uv python install ${PYTHON_VERSIONS} \
+ && chgrp -R dev /opt/uv \
+ && chmod -R g+rwX /opt/uv \
+ && find /opt/uv -type d -exec chmod g+s {} +
