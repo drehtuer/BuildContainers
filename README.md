@@ -155,9 +155,14 @@ jobs:
       - run: ./gradlew build
 ```
 
-The job runs as builder (the image's user) with `HOME=/github/home`, which
-the runner creates for uid 1001; `setup-gradle` caches Gradle there as on a
-plain runner. No `options: --user` is needed. Use the same digest as the
+The job runs as builder (the image's user). The runner sets
+`HOME=/github/home`, but Java takes its home directory from `/etc/passwd`
+(`/home/builder`), so anything keyed on Java's `user.home` lands there, not
+under `$HOME`. The `android` image therefore sets
+`GRADLE_USER_HOME=/home/builder/.gradle`, and `setup-gradle` caches that
+path. Other caches keyed on `user.home` (Robolectric's, Maven's `~/.m2`)
+need their path set the same way if they are to be cached. uv and npm go by
+`$HOME` and need nothing. No `options: --user` is needed. Use the same digest as the
 devcontainer, so the two cannot drift apart; Renovate updates both in one
 pull request.
 

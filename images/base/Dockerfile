@@ -109,6 +109,7 @@ RUN if id ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi \
  && install -d -o "${USERNAME}" -g "${USERNAME}" \
         "/home/${USERNAME}/.android" \
         "/home/${USERNAME}/.cache" \
+        "/home/${USERNAME}/.cache/uv" \
         "/home/${USERNAME}/.config" \
         "/home/${USERNAME}/.gradle"
 

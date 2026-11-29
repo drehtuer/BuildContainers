@@ -38,9 +38,15 @@ ARG ANDROID_PACKAGES="platform-tools \
     platforms;android-37.0 platforms;android-37.1 platforms;android-37.2 \
     build-tools;36.0.0 build-tools;37.0.0"
 
+# GRADLE_USER_HOME is set explicitly because in a GitHub Actions `container:`
+# job $HOME is /github/home while Java's user.home comes from /etc/passwd
+# (/home/builder): without it, Gradle writes to /home/builder/.gradle and
+# setup-gradle caches /github/home/.gradle, which Gradle never reads. It is
+# also where devcontainers mount the shared gradle-cache volume.
 ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
     ANDROID_HOME=/opt/android-sdk \
     ANDROID_SDK_ROOT=/opt/android-sdk \
+    GRADLE_USER_HOME=/home/builder/.gradle \
     JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF-8
 ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${PATH}"
 
