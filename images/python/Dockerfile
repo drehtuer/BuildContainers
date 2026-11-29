@@ -14,6 +14,9 @@
 # hadolint ignore=DL3006
 FROM base
 
+# hadolint ignore=DL3002
+USER root
+
 ARG DEBIAN_FRONTEND=noninteractive
 
 ARG PYTHON_VERSIONS="3.12"
@@ -36,14 +39,19 @@ RUN apt-get update \
         libssl-dev \
         python3 \
         python3-venv \
+        # For Ansible: the synchronize module and password-based SSH.
+        rsync \
+        sshpass \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f \
      /uv /uvx /usr/local/bin/
 
-# Group-writable, so uv can add a Python version for `dev` as well as root.
+# Group-writable for `toolchain`, so uv can add a Python version for builder.
 # hadolint ignore=SC2086
 RUN uv python install ${PYTHON_VERSIONS} \
- && chgrp -R dev /opt/uv \
+ && chgrp -R toolchain /opt/uv \
  && chmod -R g+rwX /opt/uv \
  && find /opt/uv -type d -exec chmod g+s {} +
+
+USER builder

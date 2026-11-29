@@ -2,7 +2,7 @@
 #
 # android-emulator: the android image plus the emulator and one system image,
 # for the repositories that run instrumented tests on an emulator inside the
-# devcontainer (needs `--device=/dev/kvm` and `host-access`).
+# devcontainer (needs `--device=/dev/kvm` and `sudo host-access`).
 #
 # A separate image because the emulator and its system image are about as big
 # as the whole SDK, and CI does not need them: CI builds with `android`, which
@@ -12,6 +12,9 @@
 # image from a registry, so it has no tag to pin.
 # hadolint ignore=DL3006
 FROM android
+
+# hadolint ignore=DL3002
+USER root
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -46,5 +49,7 @@ RUN apt-get update \
  && sdkmanager --install emulator "${SYSTEM_IMAGE}" > /dev/null \
  && sdkmanager --list_installed \
  && rm -rf /root/.android /tmp/* \
- && chgrp -R dev "${ANDROID_HOME}/emulator" "${ANDROID_HOME}/system-images" \
+ && chgrp -R toolchain "${ANDROID_HOME}/emulator" "${ANDROID_HOME}/system-images" \
  && chmod -R g+rwX "${ANDROID_HOME}/emulator" "${ANDROID_HOME}/system-images"
+
+USER builder

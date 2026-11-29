@@ -26,9 +26,19 @@ Build containers shared by the devcontainers and the CI of the other repositorie
 
 - Build locally with `docker buildx bake <image>`, one image per call (see README: the local builder
   races when two dependent targets export at once).
-- A change to `android` is tested by building at least one app in it:
-  `docker run --rm -u dev -v "$PWD":/workspace -v gradle-cache:/home/dev/.gradle -w /workspace
-  ghcr.io/drehtuer/android:latest ./gradlew assembleDebug testDebugUnitTest`.
+- A change to `android` is tested by building at least one app in it with that app's CI command, the
+  way CI runs it: as builder (uid 1001), in a fresh clone the container owns. Not in a checkout on the
+  host, where the build output would end up owned by uid 1001:
+
+  ```sh
+  docker run --rm -v gradle-cache-test:/home/builder/.gradle ghcr.io/drehtuer/android:latest \
+    bash -c 'git clone -q https://github.com/drehtuer/NextAlarmApp ~/app && cd ~/app &&
+             ./gradlew coverageReports :app:assembleDebug :app:assembleDebugAndroidTest'
+  ```
+
+- Builds run as builder, never as root. A child image switches to `USER root` to install and ends with
+  `USER builder`; what builder must write belongs to the group `toolchain`. builder's only sudo rule is
+  `host-access`.
 
 ## Documentation
 

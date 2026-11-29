@@ -21,8 +21,8 @@ Two problems, one answer:
 
 ```
 ubuntu:26.04
-└─ base               git, gh, Docker CLI + Compose, Node.js 26, Claude Code,
-   │                  user dev (uid/gid 1000), host-access
+└─ base               git, gh, Docker CLI + Compose, Node.js 26,
+   │                  user builder (uid 1001), host-access
    ├─ android         JDK 21, Android SDK: platforms 37.0/37.1/37.2,
    │  │               build-tools 36.0.0/37.0.0, platform-tools
    │  └─ android-emulator   + emulator + system image API 37 ATD (x86_64)
@@ -31,17 +31,28 @@ ubuntu:26.04
 
 | Image | Adds (uncompressed) | For |
 | --- | --- | --- |
-| `base` | 1.1 GB | starting point of the others; rarely used directly |
+| `base` | 0.7 GB | starting point of the others; rarely used directly |
 | `android` | 1.7 GB | building and unit-testing the Android apps; their CI |
 | `android-emulator` | 3.6 GB | devcontainers that run instrumented tests on an emulator |
 | `python` | 0.5 GB | the Python and Ansible repositories, and their CI |
 
 Each image stores only what it adds; the layers below are shared. All four
-together are about 7 GB on disk.
+together are about 6.5 GB on disk.
 
-Not here, deliberately: Gradle (every repository has its wrapper), project
-tools such as ruff, ansible or detekt (they come from each project's lock
-file or build), and FreeToken's CUDA image (nothing to share).
+Not here, deliberately:
+
+- **Claude Code.** It runs on the host and builds through these containers
+  (see [Building from the host](#building-from-the-host)); the images hold
+  only what a build needs.
+- **Gradle.** Every repository brings its wrapper.
+- **Project tools** such as ruff, ansible-lint, yamllint, molecule or detekt.
+  They come from each project's lock file or build, so every repository picks
+  its own versions and Renovate updates them there. That is also why there is
+  no `ansible` image: the Ansible repositories need different ansible-core
+  versions (ansible-github below 2.19, ansible-workstation 2.21), and
+  `uv sync` installs a project's tools from the shared `uv-cache` in seconds.
+  What Python cannot install, `rsync` and `sshpass`, is in `python`.
+- **FreeToken's CUDA image.** Nothing to share.
 
 ### Tags
 
@@ -62,25 +73,36 @@ offers them in every repository on Monday morning.
 
 ### Conventions every image follows
 
-- **User `dev`, uid/gid 1000, home `/home/dev`**, passwordless sudo. The
-  default user is root, because GitHub Actions runs `container:` jobs as root;
-  devcontainers set `"remoteUser": "dev"`.
+- **Builds never run as root.** Every image's user is **`builder`**, home
+  `/home/builder`, uid **1001**: the GitHub-hosted runner's user, which owns
+  the workspace of a `container:` job, so `actions/checkout` can write to it.
+  Locally the devcontainer CLI changes builder's UID to the host user's
+  (`updateRemoteUserUID`, on by default on Linux), so files in the workspace
+  belong to you.
+- **No sudo, except `sudo host-access`.** A build that needs a package gets
+  it from the image, not from `apt-get` in a running container; otherwise CI
+  and the devcontainer stop being the same.
+- **The toolchains belong to the group `toolchain`** (gid 1500), which
+  builder is in: the Android SDK and uv's Pythons are writable for it. A
+  group of its own because the UID remapping also changes builder's primary
+  group, and the membership in `toolchain` survives that.
 - **Shared cache volumes.** Because every image has the same user and home,
   the repositories mount the *same* named volumes instead of one per
-  repository. The directories exist in the image and belong to `dev`, so a
+  repository. The directories exist in the image and belong to builder, so a
   new volume starts out with the right owner.
 
   | Volume | Mount point | Holds |
   | --- | --- | --- |
-  | `gradle-cache` | `/home/dev/.gradle` | Gradle's dependency cache, wrappers and build cache |
-  | `android-user` | `/home/dev/.android` | AVDs, adb keys, the debug keystore |
-  | `uv-cache` | `/home/dev/.cache/uv` | uv's package cache |
+  | `gradle-cache` | `/home/builder/.gradle` | Gradle's dependency cache, wrappers and build cache |
+  | `android-user` | `/home/builder/.android` | AVDs, adb keys, the debug keystore |
+  | `uv-cache` | `/home/builder/.cache/uv` | uv's package cache |
 
-- **`host-access`** puts `dev` into the groups of the host's Docker socket
-  and `/dev/kvm`, whichever is mounted. Their GIDs differ between machines,
-  so this has to happen at start, not at build time.
-- **The Android SDK is writable** for `dev` and root. A missing component is
-  downloaded by AGP on first use; it lasts until the container is rebuilt.
+- **`sudo host-access`** puts builder into the groups of the host's Docker
+  socket and `/dev/kvm`, whichever is mounted. Their GIDs differ between
+  machines, so this has to happen at start, not at build time. It takes no
+  arguments and only ever changes the user who called it.
+- **A missing SDK component** is downloaded by AGP on first use; it lasts
+  until the container is rebuilt.
 
 ### devcontainer.json
 
@@ -88,12 +110,12 @@ offers them in every repository on Monday morning.
 {
   "name": "NextAlarm (Android)",
   "image": "ghcr.io/drehtuer/android:latest@sha256:…",
-  "remoteUser": "dev",
+  "remoteUser": "builder",
   "mounts": [
-    "source=gradle-cache,target=/home/dev/.gradle,type=volume",
-    "source=android-user,target=/home/dev/.android,type=volume"
+    "source=gradle-cache,target=/home/builder/.gradle,type=volume",
+    "source=android-user,target=/home/builder/.android,type=volume"
   ],
-  "postStartCommand": "host-access"
+  "postStartCommand": "sudo host-access"
 }
 ```
 
@@ -107,7 +129,11 @@ example) builds a thin image on top of it in its own `.devcontainer/Dockerfile`:
 
 ```dockerfile
 FROM ghcr.io/drehtuer/android:latest@sha256:…
-RUN sdkmanager --install "ndk;30.0.16248370" "cmake;4.1.2" > /dev/null
+USER root
+RUN sdkmanager --install "ndk;30.0.16248370" "cmake;4.1.2" > /dev/null \
+ && rm -rf /root/.android \
+ && chgrp -R toolchain "${ANDROID_HOME}" && chmod -R g+rwX "${ANDROID_HOME}"
+USER builder
 ```
 
 Only that layer is extra. If a second repository needs the same thing, it
@@ -127,9 +153,28 @@ jobs:
       - run: ./gradlew build
 ```
 
-The job runs as root with `HOME=/github/home`; `setup-gradle` caches Gradle
-there as on a plain runner. Use the same digest as the devcontainer, so the
-two cannot drift apart. Renovate updates both in one pull request.
+The job runs as builder (the image's user) with `HOME=/github/home`, which
+the runner creates for uid 1001; `setup-gradle` caches Gradle there as on a
+plain runner. No `options: --user` is needed. Use the same digest as the
+devcontainer, so the two cannot drift apart; Renovate updates both in one
+pull request.
+
+### Building from the host
+
+Claude Code (or anything else on the host) builds in the same container as
+CI through the [devcontainer CLI](https://github.com/devcontainers/cli),
+which applies the repository's `devcontainer.json`: the image, the shared
+volumes and the UID remapping.
+
+```sh
+npm install -g @devcontainers/cli                # once
+devcontainer up   --workspace-folder .           # start (or reuse) the container
+devcontainer exec --workspace-folder . ./gradlew build
+```
+
+A plain `docker run -v "$PWD":/workspace ...` works too, but runs as uid
+1001, so the build output in your checkout would belong to a user that does
+not exist on the host.
 
 ## Changing an image
 
@@ -153,15 +198,18 @@ Things to keep:
 
 - **Set file permissions in the `RUN` that creates the files.** A `chmod` or
   `chgrp` in a later layer stores the files a second time.
-- **Remove caches in the same `RUN`** (`/var/lib/apt/lists`, `/root/.android`,
-  `npm cache`), for the same reason.
+- **Remove caches in the same `RUN`** (`/var/lib/apt/lists`, `/root/.android`),
+  for the same reason.
+- **Install as root, end as builder.** An image built on another starts with
+  `USER root` and ends with `USER builder`; whatever builder must be able to
+  write goes to the group `toolchain`.
 - **`base` stays small.** It is in every image: something only some
   repositories use goes into the image built on it.
 - **New SDK platform or build-tools?** Add it to `ANDROID_PACKAGES` when an
   app moves to it, and drop the ones no app uses anymore.
 
-Versions: Renovate keeps the Ubuntu digest, the uv image, Claude Code and the
-workflow actions current ([renovate.json5](renovate.json5)). The Android
+Versions: Renovate keeps the Ubuntu digest, the uv image and the workflow
+actions current ([renovate.json5](renovate.json5)). The Android
 command-line tools (build number + SHA-256), the SDK packages and the Node.js
 major line are updated by hand; why is in the Renovate config.
 
@@ -174,6 +222,6 @@ major line are updated by hand; why is in the Renovate config.
   can make a build in the other wait (and fail after 60 s with "Timeout
   waiting to lock"). Running `./gradlew --stop` in the other container frees
   it.
-- **The packages must be public** for other repositories' CI and for pulling
-  without `docker login`. A package that GitHub creates on the first push is
-  private; change it once under *Package settings → Change visibility*.
+- **The packages are public**, so other repositories' CI and `docker pull`
+  need no login. A new image's package must be checked once after its first
+  push (*Package settings → Change visibility*).

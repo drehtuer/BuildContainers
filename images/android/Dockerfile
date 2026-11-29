@@ -7,8 +7,8 @@
 #
 # The SDK holds every platform and build-tools version the apps currently
 # compile with. A component missing here is not a dead end: the licences are
-# accepted and the SDK is writable for `dev` (and root in CI), so AGP
-# downloads it on first use. Add it here once more than one repository needs
+# accepted and the SDK is writable for the group `toolchain`, which builder
+# is in, so AGP downloads it on first use. Add it here once more than one repository needs
 # it, so it is downloaded once instead of on every CI run.
 #
 # Gradle itself is not installed: every repository brings its wrapper.
@@ -17,6 +17,10 @@
 # image from a registry, so it has no tag to pin.
 # hadolint ignore=DL3006
 FROM base
+
+# Installing needs root; the image goes back to builder at the end.
+# hadolint ignore=DL3002
+USER root
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -67,6 +71,8 @@ RUN curl --proto '=https' -fsSL -o /tmp/clt.zip \
  # sdkmanager unpacks a copy of itself into ~/.android (341 MB for root);
  # it recreates that on demand, for whichever user runs it.
  && rm -rf /root/.android /tmp/* \
- && chgrp -R dev "${ANDROID_HOME}" \
+ && chgrp -R toolchain "${ANDROID_HOME}" \
  && chmod -R g+rwX "${ANDROID_HOME}" \
  && find "${ANDROID_HOME}" -type d -exec chmod g+s {} +
+
+USER builder
