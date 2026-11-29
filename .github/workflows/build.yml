@@ -1,0 +1,99 @@
+name: Build
+
+# Pull requests build every image (nothing is pushed), so a change is tested
+# together with everything built on top of it. main and the weekly run push
+# to ghcr.io.
+#
+# The weekly run is what keeps the images patched: the Dockerfiles pin the
+# tools, but `apt-get upgrade` and the Node.js line pick up whatever security
+# updates were published since. It runs on Sunday night, so Renovate finds
+# the new digests in the other repositories on Monday morning.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 1 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: hadolint
+        run: |
+          set -euo pipefail
+          for f in images/*/Dockerfile; do
+            echo "::group::${f}"
+            docker run --rm -i hadolint/hadolint:v2.15.1 hadolint - < "${f}"
+            echo "::endgroup::"
+          done
+      - name: shellcheck
+        run: shellcheck images/*/*.sh
+
+  build:
+    needs: lint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      # Only used when pushing (not on pull requests).
+      packages: write
+    env:
+      PUSH: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The emulator image alone is about 9 GB unpacked; the runner's
+      # preinstalled SDKs and toolchains are not needed here.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache /usr/local/.ghcup
+          df -h /
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - if: ${{ env.PUSH == 'true' }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Date tag
+        id: date
+        run: echo "tag=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      # No build cache: a cached `apt-get upgrade` layer would never upgrade.
+      - uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          DATE_TAG: ${{ steps.date.outputs.tag }}
+          REVISION: ${{ github.sha }}
+        with:
+          source: .
+          push: ${{ env.PUSH == 'true' }}
+          no-cache: true
+
+      - name: Digests
+        if: ${{ env.PUSH == 'true' }}
+        run: |
+          {
+            echo "| Image | Digest |"
+            echo "| --- | --- |"
+            for i in base android android-emulator python; do
+              d="$(docker buildx imagetools inspect "ghcr.io/drehtuer/${i}:latest" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+              echo "| \`ghcr.io/drehtuer/${i}:latest\` | \`${d}\` |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"

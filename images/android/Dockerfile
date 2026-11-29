@@ -1,0 +1,72 @@
+# syntax=docker/dockerfile:1
+#
+# android: JDK 21 and the Android SDK, for building and unit-testing the
+# Android apps. The same image builds locally (devcontainer) and in CI
+# (`container:`), so a CI failure can be reproduced by running the same
+# Gradle command in the devcontainer.
+#
+# The SDK holds every platform and build-tools version the apps currently
+# compile with. A component missing here is not a dead end: the licences are
+# accepted and the SDK is writable for `dev` (and root in CI), so AGP
+# downloads it on first use. Add it here once more than one repository needs
+# it, so it is downloaded once instead of on every CI run.
+#
+# Gradle itself is not installed: every repository brings its wrapper.
+
+# `base`/`android` is the bake target of that name (docker-bake.hcl), not an
+# image from a registry, so it has no tag to pin.
+# hadolint ignore=DL3006
+FROM base
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+# Build number of the command-line tools (sdkmanager). Google publishes no
+# checksum next to the download, so a new build means a new SHA-256, taken
+# from the downloaded zip by hand.
+ARG CMDLINE_TOOLS_BUILD=16111833
+ARG CMDLINE_TOOLS_SHA256=0877a1d048fe4a24efe2eff536ca4223f7adeb58648bb81909d33c446918cfa8
+
+# What the apps compile with (compileSdk, buildToolsVersion), 2026-11:
+#   37.0   NextAlarmApp, dInfinityApp     build-tools 37.0.0  NextAlarmApp
+#   37.1   ShotgunApp                     build-tools 36.0.0  NextGalleryApp
+#   37.2   NextGalleryApp, podsiloApp
+ARG ANDROID_PACKAGES="platform-tools \
+    platforms;android-37.0 platforms;android-37.1 platforms;android-37.2 \
+    build-tools;36.0.0 build-tools;37.0.0"
+
+ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
+    ANDROID_HOME=/opt/android-sdk \
+    ANDROID_SDK_ROOT=/opt/android-sdk \
+    JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF-8
+ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${PATH}"
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# The full JDK, not -headless: AGP processes PNGs through java.awt/ImageIO,
+# and podsiloApp's build needed the full package for it.
+# hadolint ignore=DL3008
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openjdk-21-jdk \
+ && rm -rf /var/lib/apt/lists/*
+
+# One RUN, so the group permissions are set in the same layer as the files:
+# a chmod in a later layer would store the whole SDK a second time.
+RUN curl --proto '=https' -fsSL -o /tmp/clt.zip \
+        "https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS_BUILD}_latest.zip" \
+ && echo "${CMDLINE_TOOLS_SHA256}  /tmp/clt.zip" | sha256sum --check --quiet - \
+ && mkdir -p "${ANDROID_HOME}/cmdline-tools" \
+ && unzip -q /tmp/clt.zip -d /tmp/clt \
+ && mv /tmp/clt/cmdline-tools "${ANDROID_HOME}/cmdline-tools/latest" \
+ && rm -rf /tmp/clt /tmp/clt.zip \
+ # `yes` dies of SIGPIPE once sdkmanager stops reading, which pipefail
+ # would turn into a failed build.
+ && (yes || true) | sdkmanager --licenses > /dev/null \
+ # shellcheck disable=SC2086 # the package list is meant to be split
+ && sdkmanager --install ${ANDROID_PACKAGES} > /dev/null \
+ && sdkmanager --list_installed \
+ # sdkmanager unpacks a copy of itself into ~/.android (341 MB for root);
+ # it recreates that on demand, for whichever user runs it.
+ && rm -rf /root/.android /tmp/* \
+ && chgrp -R dev "${ANDROID_HOME}" \
+ && chmod -R g+rwX "${ANDROID_HOME}" \
+ && find "${ANDROID_HOME}" -type d -exec chmod g+s {} +
