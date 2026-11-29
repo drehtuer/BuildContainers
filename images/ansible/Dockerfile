@@ -23,6 +23,7 @@
 FROM python
 
 # Installing needs root; the image goes back to builder at the end.
+# Installing needs root; the image goes back to builder at the end.
 # hadolint ignore=DL3002
 USER root
 
