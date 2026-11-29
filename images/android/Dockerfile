@@ -48,6 +48,8 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # The full JDK, not -headless: AGP processes PNGs through java.awt/ImageIO,
 # and podsiloApp's build needed the full package for it.
+# DL3008: apt packages are deliberately not pinned. The weekly rebuild is what
+# brings Ubuntu's security updates; the base image's digest pins the release.
 # hadolint ignore=DL3008
 RUN apt-get update \
  && apt-get install -y --no-install-recommends openjdk-21-jdk \

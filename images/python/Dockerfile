@@ -14,6 +14,7 @@
 # hadolint ignore=DL3006
 FROM base
 
+# Installing needs root; the image goes back to builder at the end.
 # hadolint ignore=DL3002
 USER root
 
@@ -31,6 +32,8 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/uv/python \
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # A C toolchain and headers for the sdists that have no wheel.
+# DL3008: apt packages are deliberately not pinned. The weekly rebuild is what
+# brings Ubuntu's security updates; the base image's digest pins the release.
 # hadolint ignore=DL3008
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
