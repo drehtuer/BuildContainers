@@ -1,0 +1,6 @@
+# hadolint configuration, used by CI and `docker run ... hadolint`.
+ignored:
+  # "Non-numeric user-id": the users switched to (root, builder) are created
+  # in base, so the name always resolves; a bare 1001 would only hide which
+  # user is meant.
+  - DL3066

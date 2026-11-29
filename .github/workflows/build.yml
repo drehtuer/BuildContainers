@@ -35,7 +35,7 @@ jobs:
           set -euo pipefail
           for f in images/*/Dockerfile; do
             echo "::group::${f}"
-            docker run --rm -i hadolint/hadolint:v2.15.1 hadolint - < "${f}"
+            docker run --rm -i -v "${PWD}/.hadolint.yaml:/.config/hadolint.yaml:ro" hadolint/hadolint:v2.15.1 hadolint - < "${f}"
             echo "::endgroup::"
           done
       - name: shellcheck
@@ -51,6 +51,8 @@ jobs:
       packages: write
     env:
       PUSH: ${{ github.event_name != 'pull_request' }}
+    outputs:
+      date-tag: ${{ steps.date.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -97,3 +99,49 @@ jobs:
               echo "| \`ghcr.io/drehtuer/${i}:latest\` | \`${d}\` |"
             done
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # The images are made for `container:` jobs, so the pushed ones are tried
+  # as one: checked out into and built in as builder, the way the other
+  # repositories use them. Runs after pushing only; a pull request's images
+  # exist only inside its build job.
+  verify:
+    needs: build
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [android, python]
+    container:
+      image: ghcr.io/drehtuer/${{ matrix.image }}:${{ needs.build.outputs.date-tag }}
+    steps:
+      # Fails if builder cannot write to the runner's workspace.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Runs as builder, not root
+        run: |
+          set -eu
+          id
+          test "$(id -un)" = builder
+          touch "${GITHUB_WORKSPACE}/probe" "${HOME}/probe"
+          if sudo -n true 2>/dev/null; then echo "::error::builder has general sudo"; exit 1; fi
+
+      - name: Android toolchain is usable and writable
+        if: ${{ matrix.image == 'android' }}
+        run: |
+          set -eu
+          java -version
+          sdkmanager --list_installed
+          touch "${ANDROID_HOME}/.probe" && rm "${ANDROID_HOME}/.probe"
+
+      - name: uv provides Python 3.12
+        if: ${{ matrix.image == 'python' }}
+        run: |
+          set -eu
+          cd "$(mktemp -d)"
+          uv init --quiet --python 3.12 probe
+          cd probe
+          uv run python -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version; print(sys.version)'

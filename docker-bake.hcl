@@ -51,7 +51,7 @@ target "base" {
   context  = "images/base"
   tags     = tags("base")
   labels = {
-    "org.opencontainers.image.description" = "Ubuntu 26.04 with git, gh, Docker CLI, Node.js, Claude Code and the user dev (1000)"
+    "org.opencontainers.image.description" = "Ubuntu 26.04 with git, gh, Docker CLI, Node.js and the build user builder (1001)"
   }
 }
 

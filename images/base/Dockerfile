@@ -7,9 +7,9 @@
 # on disk. Keep it to what every repository needs: whatever only some of them
 # use belongs in the image built on top of it.
 #
-# The default user is root, because GitHub Actions runs `container:` jobs as
-# root and its workspace is not writable for anyone else. Devcontainers switch
-# to `dev` with `"remoteUser": "dev"`.
+# Builds run as the user `builder`, never as root: in CI (`container:` jobs
+# use the image's user), in devcontainers (`"remoteUser": "builder"`) and with
+# `devcontainer exec`. See the user block below for its UID.
 
 # Pinned by digest; Renovate proposes new ones. The weekly rebuild installs
 # the Ubuntu security updates published in between either way.
@@ -21,22 +21,23 @@ ARG DEBIAN_FRONTEND=noninteractive
 # newest release of a line, so the weekly rebuild keeps it patched.
 ARG NODE_MAJOR=26
 
-# renovate: datasource=npm depName=@anthropic-ai/claude-code
-ARG CLAUDE_CODE_VERSION=2.1.332
-
-# Same name, UID and GID as on the host (uid 1000), so files written in a
-# bind-mounted workspace belong to the host user, and so all images agree on
-# where the shared cache volumes are mounted (/home/dev/...).
+# uid 1001 is the GitHub-hosted runner's user, which owns the workspace a
+# `container:` job is given; with any other UID, actions/checkout could not
+# write to it. Locally the devcontainer CLI changes the UID to the host
+# user's (`updateRemoteUserUID`, on by default), so files in the bind-mounted
+# workspace still belong to the host user.
+#
+# The toolchains (Android SDK, uv's Pythons) belong to the group `toolchain`
+# rather than to builder's own group, because that remapping changes
+# builder's primary GID too; the membership in `toolchain` survives it.
 # DL3064 takes USERNAME for a credential; it is the account's name.
 # hadolint ignore=DL3064
-ARG USERNAME=dev
-ARG USER_UID=1000
-ARG USER_GID=1000
+ARG USERNAME=builder
+ARG USER_UID=1001
+ARG USER_GID=1001
+ARG TOOLCHAIN_GID=1500
 
-ENV LANG=C.UTF-8 \
-    # The version comes from this image; an update in the container is lost
-    # on the next rebuild anyway.
-    DISABLE_AUTOUPDATER=1
+ENV LANG=C.UTF-8
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -82,24 +83,32 @@ RUN apt-get update \
         gh \
         nodejs \
  && apt-get upgrade -y \
- && rm -rf /var/lib/apt/lists/* \
- && npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
- && npm cache clean --force
+ && rm -rf /var/lib/apt/lists/*
 
-# Ubuntu's image ships a user `ubuntu` with uid 1000; it makes way for `dev`.
-# The cache directories are created here so that a named volume mounted on
-# them starts out owned by `dev` (Docker copies the ownership of the image's
-# directory into an empty volume), with no chown in postCreateCommand.
+COPY --chmod=0755 host-access.sh /usr/local/bin/host-access
+
+# Ubuntu's image ships a user `ubuntu` with uid 1000. It goes, because the
+# devcontainer CLI does not remap builder onto a UID another user has.
+#
+# builder may run exactly one command as root, host-access; nothing else. A
+# build that needs a package installs it into the image here, not with sudo
+# in a running container, or CI and the devcontainer stop being the same.
+#
+# The cache directories are created so that a named volume mounted on them
+# starts out owned by builder (Docker copies the ownership of the image's
+# directory into an empty volume), with no chown at container start.
 RUN if id ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi \
+ && groupadd --gid "${TOOLCHAIN_GID}" toolchain \
  && groupadd --gid "${USER_GID}" "${USERNAME}" \
- && useradd --uid "${USER_UID}" --gid "${USER_GID}" --create-home --shell /bin/bash "${USERNAME}" \
- && echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/${USERNAME}" \
+ && useradd --uid "${USER_UID}" --gid "${USER_GID}" --groups toolchain \
+        --create-home --shell /bin/bash "${USERNAME}" \
+ && echo "${USERNAME} ALL=(root) NOPASSWD: /usr/local/bin/host-access" > "/etc/sudoers.d/${USERNAME}" \
  && chmod 0440 "/etc/sudoers.d/${USERNAME}" \
  && install -d -o "${USERNAME}" -g "${USERNAME}" \
         "/home/${USERNAME}/.android" \
         "/home/${USERNAME}/.cache" \
-        "/home/${USERNAME}/.claude" \
         "/home/${USERNAME}/.config" \
         "/home/${USERNAME}/.gradle"
 
-COPY --chmod=0755 host-access.sh /usr/local/bin/host-access
+USER ${USERNAME}
+WORKDIR /home/${USERNAME}
