@@ -81,7 +81,7 @@ target "python" {
   contexts = { base = "target:base" }
   tags     = tags("python")
   labels = {
-    "org.opencontainers.image.description" = "base + uv + Python 3.12 + build tools"
+    "org.opencontainers.image.description" = "base + uv + Python 3.14 (Ubuntu) and 3.12 (uv-managed) + build tools"
   }
 }
 

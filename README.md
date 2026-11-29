@@ -26,7 +26,8 @@ ubuntu:26.04
    ├─ android         JDK 21, Android SDK: platforms 37.0/37.1/37.2,
    │  │               build-tools 36.0.0/37.0.0, platform-tools
    │  └─ android-emulator   + emulator + system image API 37 ATD (x86_64)
-   └─ python          uv, Python 3.12 (uv-managed), build-essential, rsync, sshpass
+   └─ python          uv, Python 3.14 (Ubuntu's) and 3.12 (uv-managed),
+      │               build-essential, rsync, sshpass
       └─ ansible      + QEMU, cloud-image-utils, socat, asciidoctor,
                         kramdown-asciidoc, gitleaks
 ```
@@ -41,6 +42,14 @@ ubuntu:26.04
 
 Each image stores only what it adds; the layers below are shared. All five
 together are about 6.7 GB on disk.
+
+**Python.** `python` and `ansible` have two Pythons that need no download:
+Ubuntu 26.04's own `python3` (3.14) and a uv-managed 3.12. A project picks
+one with `.python-version`: the Ansible repositories use 3.14 (ansible-core
+2.22 needs 3.13 or newer), the Python repositories 3.12. uv downloads any
+other version on first use. The `verify` job checks both, 3.14 with
+downloads switched off, so a new Ubuntu digest that changes `python3` fails
+there instead of every first `uv sync` quietly fetching 3.14.
 
 Not here, deliberately:
 

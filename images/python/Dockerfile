@@ -1,13 +1,18 @@
 # syntax=docker/dockerfile:1
 #
-# python: uv and a managed Python, for the Python repositories
+# python: uv and Python, for the Python repositories
 # (AutomaticRecordDigitalizer, trner), and the base of the ansible image.
 #
 # uv installs the Python each project asks for (`requires-python`,
-# `.python-version`), so one image serves all of them: 3.12, which all of
-# them currently use, is preinstalled; another version is downloaded by uv on
-# first use. Project tools (ruff, ansible, molecule, ...) come from each
-# project's own lock file, not from here.
+# `.python-version`), so one image serves all of them. Two are there without
+# a download:
+#   - 3.14, Ubuntu 26.04's own python3 (apt, below). The Ansible repositories
+#     (ansible-drehtuer, ansible-workstation) pin it in `.python-version`:
+#     ansible-core 2.22 needs 3.13 or newer.
+#   - 3.12, uv-managed (PYTHON_VERSIONS), which the Python repositories use.
+# Another version is downloaded by uv on first use. Project tools (ruff,
+# ansible-core, molecule, ...) come from each project's own lock file, not
+# from here.
 
 # `base`/`android` is the bake target of that name (docker-bake.hcl), not an
 # image from a registry, so it has no tag to pin.
