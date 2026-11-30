@@ -42,7 +42,7 @@ ARG ANDROID_PACKAGES="platform-tools \
 # job $HOME is /github/home while Java's user.home comes from /etc/passwd
 # (/home/builder): without it, Gradle writes to /home/builder/.gradle and
 # setup-gradle caches /github/home/.gradle, which Gradle never reads. It is
-# also where devcontainers mount the shared gradle-cache volume.
+# also where devcontainers mount their Gradle volume.
 ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
     ANDROID_HOME=/opt/android-sdk \
     ANDROID_SDK_ROOT=/opt/android-sdk \

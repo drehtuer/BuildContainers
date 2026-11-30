@@ -97,16 +97,28 @@ offers them in every repository on Monday morning.
   builder is in: the Android SDK and uv's Pythons are writable for it. A
   group of its own because the UID remapping also changes builder's primary
   group, and the membership in `toolchain` survives that.
-- **Shared cache volumes.** Because every image has the same user and home,
+- **Cache volumes.** Because every image has the same user and home,
   the repositories mount the *same* named volumes instead of one per
-  repository. The directories exist in the image and belong to builder, so a
-  new volume starts out with the right owner.
+  repository, except for Gradle (see below). The directories exist in the
+  image and belong to builder, so a new volume starts out with the right
+  owner.
 
   | Volume | Mount point | Holds |
   | --- | --- | --- |
-  | `gradle-cache` | `/home/builder/.gradle` | Gradle's dependency cache, wrappers and build cache |
+  | `<repo>-gradle`, one per repository | `/home/builder/.gradle` | Gradle's dependency cache, wrappers and build cache |
   | `android-user` | `/home/builder/.android` | AVDs, adb keys, the debug keystore |
   | `uv-cache` | `/home/builder/.cache/uv` | uv's package cache |
+
+  **The Gradle cache is not shared.** When a Gradle process wants a cache
+  lock that another one holds, it asks the holder to release it over UDP on
+  localhost, and each container has its own localhost. Two devcontainers on
+  one Gradle home therefore block each other: a build waits for the other
+  container's daemon, which never hears the request, and fails after 60 s
+  with "Timeout waiting to lock". Gradle does not support sharing a writable
+  Gradle home between containers, so each repository mounts its own volume
+  (`nextalarm-gradle`, `podsilo-gradle`, …), at the cost of downloading its
+  dependencies once more. Builds inside the *same* container share
+  localhost and can run in parallel.
 
 - **`sudo host-access`** puts builder into the groups of the host's Docker
   socket and `/dev/kvm`, whichever is mounted. Their GIDs differ between
@@ -123,12 +135,26 @@ offers them in every repository on Monday morning.
   "image": "ghcr.io/drehtuer/android:latest@sha256:…",
   "remoteUser": "builder",
   "mounts": [
-    "source=gradle-cache,target=/home/builder/.gradle,type=volume",
+    // This repository's own Gradle home; see "Cache volumes" above.
+    "source=nextalarm-gradle,target=/home/builder/.gradle,type=volume",
     "source=android-user,target=/home/builder/.android,type=volume"
   ],
   "postStartCommand": "sudo host-access"
 }
 ```
+
+To move a repository from the old shared `gradle-cache` volume to its own
+volume without downloading everything again, copy the old volume into the new
+one while no container uses either. As root, so that `cp -a` keeps the
+owner (the devcontainer's builder has your UID, not 1001):
+
+```sh
+docker run --rm --user root -v gradle-cache:/from:ro -v nextalarm-gradle:/to \
+  ghcr.io/drehtuer/android:latest \
+  bash -c 'cp -a /from/. /to/ && rm -rf /to/daemon'
+```
+
+Once every repository has its own volume, `docker volume rm gradle-cache`.
 
 For an emulator use `android-emulator` and add
 `"runArgs": ["--device=/dev/kvm"]`; for Docker from inside the container,
@@ -231,13 +257,12 @@ major line are updated by hand; why is in the Renovate config.
 
 ## Known limits
 
-- **Gradle's lock handoff does not cross containers.** When a Gradle process
-  wants a cache lock that another one holds, it asks the holder to release it
-  over UDP on localhost, and each container has its own localhost. With two
-  devcontainers open on the shared `gradle-cache`, an *idle* daemon in one
-  can make a build in the other wait (and fail after 60 s with "Timeout
-  waiting to lock"). Running `./gradlew --stop` in the other container frees
-  it.
+- **One Gradle home per container.** Gradle's lock handoff does not cross
+  containers (see "Cache volumes"). This is why each repository has its own
+  Gradle volume. Two devcontainers of the *same* repository (two worktrees,
+  say) still share one, so builds in both at the same time block each other
+  as before; build in one container, or stop the other's daemon with
+  `./gradlew --stop`.
 - **The packages are public**, so other repositories' CI and `docker pull`
   need no login. A new image's package must be checked once after its first
   push (*Package settings → Change visibility*).
