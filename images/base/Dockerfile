@@ -89,6 +89,14 @@ RUN apt-get update \
 
 COPY --chmod=0755 host-access.sh /usr/local/bin/host-access
 
+# prek (https://prek.j178.dev) runs the hygiene hooks of every repository's
+# .pre-commit-config.yaml, in the devcontainer as the git hook and by hand.
+# A static binary from prek's own image, pinned by digest like uv in
+# `python`; Renovate proposes new ones. The Ansible repositories also lock
+# prek in uv.lock, whose copy in .venv comes first on their PATH.
+COPY --from=ghcr.io/j178/prek:0.6.0@sha256:6d80b24dcfbe17f47e239eff22f2c3d1ad1bb25a53cb971dd74389ae49fb508b \
+     /prek /usr/local/bin/prek
+
 # Ubuntu's image ships a user `ubuntu` with uid 1000. It goes, because the
 # devcontainer CLI does not remap builder onto a UID another user has.
 #

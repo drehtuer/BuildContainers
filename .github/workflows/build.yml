@@ -129,6 +129,12 @@ jobs:
           touch "${GITHUB_WORKSPACE}/probe" "${HOME}/probe"
           if sudo -n true 2>/dev/null; then echo "::error::builder has general sudo"; exit 1; fi
 
+      # prek from base, as builder, on this repository's own hooks:
+      # proves the binary runs and its cache under ~/.cache is writable.
+      # no-commit-to-branch is for commits; this runs on main.
+      - name: prek runs the hooks
+        run: prek run --all-files --skip no-commit-to-branch
+
       - name: Android toolchain is usable and writable
         if: ${{ matrix.image == 'android' }}
         run: |

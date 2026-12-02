@@ -1,5 +1,5 @@
 // Renovate keeps the pins in the Dockerfiles current: the Ubuntu digest, the
-// uv image, the workflow actions, and every ARG marked with a
+// uv and prek images, the workflow actions, and every ARG marked with a
 // `# renovate: datasource=... depName=...` comment on the line above (none
 // at the moment; the rule is there for the next tool pinned by version).
 //
