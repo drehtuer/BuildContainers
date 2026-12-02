@@ -21,7 +21,7 @@ Two problems, one answer:
 
 ```
 ubuntu:26.04
-└─ base               git, gh, Docker CLI + Compose, Node.js 26,
+└─ base               git, gh, Docker CLI + Compose, Node.js 26, prek,
    │                  user builder (uid 1001), host-access
    ├─ android         JDK 21, Android SDK: platforms 37.0/37.1/37.2,
    │  │               build-tools 36.0.0/37.0.0, platform-tools
@@ -63,6 +63,12 @@ Not here, deliberately:
   them there; `uv sync` installs them from the shared `uv-cache` in seconds.
   The `ansible` image holds only what pip cannot install: QEMU for test VMs,
   the Ruby doc tools, gitleaks.
+
+  [prek](https://prek.j178.dev) is the exception, in `base`: every repository
+  runs its `.pre-commit-config.yaml` with it, and most of them (the Android
+  apps, NextLetter) have no lock file it could come from. `prek install` in a
+  devcontainer makes it the git hook there. The Ansible repositories lock
+  their own copy in `uv.lock`, which wins on their PATH.
 - **FreeToken's CUDA image.** Nothing to share.
 
 ### Tags
