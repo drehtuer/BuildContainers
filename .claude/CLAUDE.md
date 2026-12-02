@@ -21,6 +21,8 @@ Build containers shared by the devcontainers and the CI of the other repositorie
 - Removing an SDK platform, build-tools version or tool breaks the repositories that use it. Check them
   first (`compileSdk`, `buildToolsVersion`, their workflows) and say which ones in the pull request.
 - `hadolint` and `shellcheck` must pass; an `ignore` gets a comment saying why.
+- The [prek](https://prek.j178.dev) hygiene hooks in `.pre-commit-config.yaml` must pass too (CI:
+  `.github/workflows/prek.yml`; locally `prek run --all-files`, or `prek install` for the git hook).
 
 ## Testing a change
 
