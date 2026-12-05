@@ -97,6 +97,21 @@ COPY --chmod=0755 host-access.sh /usr/local/bin/host-access
 COPY --from=ghcr.io/j178/prek:0.6.0@sha256:6d80b24dcfbe17f47e239eff22f2c3d1ad1bb25a53cb971dd74389ae49fb508b \
      /prek /usr/local/bin/prek
 
+# The OpenSpec CLI (https://github.com/Fission-AI/OpenSpec): every repository
+# keeps its requirements, decisions and development tasks under openspec/,
+# worked on with the openspec-* skills in the devcontainer and checked with
+# `openspec validate` in CI. Here rather than in each repository's lock file
+# because most of them (the Android apps) have no npm setup to lock it in.
+# It sends anonymous usage data unless told not to; nothing a build container
+# should do on its own.
+# renovate: datasource=npm depName=@fission-ai/openspec
+ARG OPENSPEC_VERSION=2.3.0
+ENV OPENSPEC_TELEMETRY=0
+RUN npm install --global --no-fund --no-audit --ignore-scripts \
+        "@fission-ai/openspec@${OPENSPEC_VERSION}" \
+ && rm -rf /root/.npm \
+ && openspec --version
+
 # Ubuntu's image ships a user `ubuntu` with uid 1000. It goes, because the
 # devcontainer CLI does not remap builder onto a UID another user has.
 #

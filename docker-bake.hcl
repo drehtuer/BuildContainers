@@ -4,7 +4,7 @@
 #     docker buildx bake android        # one image (and what it is built on)
 #
 # The images build on each other (base -> android -> android-emulator,
-# base -> python -> ansible). `FROM base` in a Dockerfile is resolved to the `base`
+# base -> python -> ansible, base -> docs). `FROM base` in a Dockerfile is resolved to the `base`
 # target of this file through `contexts`, not pulled from a registry, so a
 # change to base is tested together with everything built on it, and the
 # images pushed from one run share their lower layers byte for byte.
@@ -33,7 +33,7 @@ function "tags" {
 }
 
 group "default" {
-  targets = ["base", "android", "android-emulator", "python", "ansible"]
+  targets = ["base", "android", "android-emulator", "python", "ansible", "docs"]
 }
 
 target "_common" {
@@ -51,7 +51,7 @@ target "base" {
   context  = "images/base"
   tags     = tags("base")
   labels = {
-    "org.opencontainers.image.description" = "Ubuntu 26.04 with git, gh, Docker CLI, Node.js, prek and the build user builder (1001)"
+    "org.opencontainers.image.description" = "Ubuntu 26.04 with git, gh, Docker CLI, Node.js, prek, OpenSpec and the build user builder (1001)"
   }
 }
 
@@ -92,5 +92,15 @@ target "ansible" {
   tags     = tags("ansible")
   labels = {
     "org.opencontainers.image.description" = "python + QEMU/cloud-image tools, asciidoctor, kramdown-asciidoc, gitleaks, for the Ansible repositories"
+  }
+}
+
+target "docs" {
+  inherits = ["_common"]
+  context  = "images/docs"
+  contexts = { base = "target:base" }
+  tags     = tags("docs")
+  labels = {
+    "org.opencontainers.image.description" = "base + asciidoctor and kramdown-asciidoc, for the documentation of every repository"
   }
 }

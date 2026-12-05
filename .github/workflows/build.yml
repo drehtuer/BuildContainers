@@ -94,7 +94,7 @@ jobs:
           {
             echo "| Image | Digest |"
             echo "| --- | --- |"
-            for i in base android android-emulator python ansible; do
+            for i in base android android-emulator python ansible docs; do
               d="$(docker buildx imagetools inspect "ghcr.io/drehtuer/${i}:latest" --format '{{json .Manifest.Digest}}' | tr -d '"')"
               echo "| \`ghcr.io/drehtuer/${i}:latest\` | \`${d}\` |"
             done
@@ -112,7 +112,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [android, python, ansible]
+        image: [android, python, ansible, docs]
     container:
       image: ghcr.io/drehtuer/${{ matrix.image }}:${{ needs.build.outputs.date-tag }}
     steps:
@@ -134,6 +134,15 @@ jobs:
       # no-commit-to-branch is for commits; this runs on main.
       - name: prek runs the hooks
         run: prek run --all-files --skip no-commit-to-branch
+
+      # OpenSpec from base, as builder: validates an empty project.
+      - name: openspec runs
+        run: |
+          set -eu
+          openspec --version
+          cd "$(mktemp -d)"
+          mkdir -p openspec/specs
+          openspec validate --all --strict --no-interactive
 
       - name: Android toolchain is usable and writable
         if: ${{ matrix.image == 'android' }}
@@ -176,3 +185,17 @@ jobs:
           asciidoctor --version
           kramdoc --version
           gitleaks version
+
+      # Renders a page and converts Markdown as builder: the tools run and
+      # can write where they must.
+      - name: Documentation tooling is there
+        if: ${{ matrix.image == 'docs' }}
+        run: |
+          set -eu
+          cd "$(mktemp -d)"
+          printf '= Probe\n\nHello.\n' > probe.adoc
+          asciidoctor --failure-level WARN probe.adoc
+          test -s probe.html
+          printf '# Probe\n\nHello.\n' > probe.md
+          kramdoc --output probe-md.adoc probe.md
+          grep -q '^= Probe' probe-md.adoc
