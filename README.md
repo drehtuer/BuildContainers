@@ -22,7 +22,8 @@ Two problems, one answer:
 ```
 ubuntu:26.04
 └─ base               git, gh, Docker CLI + Compose, Node.js 26, prek,
-   │                  OpenSpec CLI, user builder (uid 1001), host-access
+   │                  OpenSpec CLI, betterleaks, user builder (uid 1001),
+   │                  host-access
    ├─ android         JDK 21, Android SDK: platforms 37.0/37.1/37.2,
    │  │               build-tools 36.0.0/37.0.0, platform-tools
    │  └─ android-emulator   + emulator + system image API 37 ATD (x86_64)
@@ -77,6 +78,11 @@ Not here, deliberately:
   and development tasks under `openspec/` (the openspec-* skills in the
   devcontainer, `openspec validate` in CI), and the Android apps have no npm
   setup to lock it in. Its telemetry is off (`OPENSPEC_TELEMETRY=0`).
+
+  [Betterleaks](https://github.com/betterleaks/betterleaks), the successor of
+  gitleaks, is in `base` too: every repository is scanned for committed
+  secrets (`betterleaks git . --redact -v`). The `ansible` image keeps
+  gitleaks until the Ansible repositories have moved over.
 - **FreeToken's CUDA image.** Nothing to share.
 
 ### Tags

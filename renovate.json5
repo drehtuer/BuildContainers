@@ -1,7 +1,7 @@
 // Renovate keeps the pins in the Dockerfiles current: the Ubuntu digest, the
 // uv and prek images, the workflow actions, and every ARG marked with a
 // `# renovate: datasource=... depName=...` comment on the line above (OpenSpec
-// in `base`, the doc tools and gitleaks in `ansible` and
+// and betterleaks in `base`, the doc tools and gitleaks in `ansible` and
 // `docs`; a tool in both images has the same depName, so one pull request
 // updates both).
 //

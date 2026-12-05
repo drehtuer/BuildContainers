@@ -135,6 +135,13 @@ jobs:
       - name: prek runs the hooks
         run: prek run --all-files --skip no-commit-to-branch
 
+      # Betterleaks from base, as builder: scans this repository's history.
+      - name: betterleaks scans
+        run: |
+          set -eu
+          betterleaks version
+          betterleaks git . --no-banner --redact --verbose
+
       # OpenSpec from base, as builder: validates an empty project.
       - name: openspec runs
         run: |
