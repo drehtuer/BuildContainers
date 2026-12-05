@@ -97,6 +97,39 @@ COPY --chmod=0755 host-access.sh /usr/local/bin/host-access
 COPY --from=ghcr.io/j178/prek:0.6.0@sha256:6d80b24dcfbe17f47e239eff22f2c3d1ad1bb25a53cb971dd74389ae49fb508b \
      /prek /usr/local/bin/prek
 
+# The OpenSpec CLI (https://github.com/Fission-AI/OpenSpec): every repository
+# keeps its requirements, decisions and development tasks under openspec/,
+# worked on with the openspec-* skills in the devcontainer and checked with
+# `openspec validate` in CI. Here rather than in each repository's lock file
+# because most of them (the Android apps) have no npm setup to lock it in.
+# It sends anonymous usage data unless told not to; nothing a build container
+# should do on its own.
+# renovate: datasource=npm depName=@fission-ai/openspec
+ARG OPENSPEC_VERSION=2.3.0
+ENV OPENSPEC_TELEMETRY=0
+RUN npm install --global --no-fund --no-audit --ignore-scripts \
+        "@fission-ai/openspec@${OPENSPEC_VERSION}" \
+ && rm -rf /root/.npm \
+ && openspec --version
+
+# Betterleaks (https://github.com/betterleaks/betterleaks), the successor of
+# gitleaks by its authors: scans a repository's history for committed
+# secrets, in the devcontainer and in CI. In base because every repository
+# is scanned. Checked against the release's own checksum file, so a
+# corrupted or swapped download fails the build.
+# renovate: datasource=github-releases depName=betterleaks/betterleaks
+ARG BETTERLEAKS_VERSION=v1.10.1
+RUN v="${BETTERLEAKS_VERSION#v}" \
+ && base="https://github.com/betterleaks/betterleaks/releases/download/${BETTERLEAKS_VERSION}" \
+ && f="betterleaks_${v}_linux_x64.tar.gz" \
+ && curl --proto '=https' -fsSL -o "/tmp/${f}" "${base}/${f}" \
+ && sum="$(curl --proto '=https' -fsSL "${base}/checksums.txt" | awk -v f="${f}" '$2 == f { print $1 }')" \
+ && test -n "${sum}" \
+ && echo "${sum}  /tmp/${f}" | sha256sum --check --quiet - \
+ && tar -xzf "/tmp/${f}" -C /usr/local/bin betterleaks \
+ && rm -f "/tmp/${f}" \
+ && betterleaks version
+
 # Ubuntu's image ships a user `ubuntu` with uid 1000. It goes, because the
 # devcontainer CLI does not remap builder onto a UID another user has.
 #

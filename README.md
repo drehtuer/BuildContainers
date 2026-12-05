@@ -22,14 +22,16 @@ Two problems, one answer:
 ```
 ubuntu:26.04
 └─ base               git, gh, Docker CLI + Compose, Node.js 26, prek,
-   │                  user builder (uid 1001), host-access
+   │                  OpenSpec CLI, betterleaks, user builder (uid 1001),
+   │                  host-access
    ├─ android         JDK 21, Android SDK: platforms 37.0/37.1/37.2,
    │  │               build-tools 36.0.0/37.0.0, platform-tools
    │  └─ android-emulator   + emulator + system image API 37 ATD (x86_64)
-   └─ python          uv, Python 3.14 (Ubuntu's) and 3.12 (uv-managed),
-      │               build-essential, rsync, sshpass
-      └─ ansible      + QEMU, cloud-image-utils, socat, asciidoctor,
-                        kramdown-asciidoc, gitleaks
+   ├─ python          uv, Python 3.14 (Ubuntu's) and 3.12 (uv-managed),
+   │  │               build-essential, rsync, sshpass
+   │  └─ ansible      + QEMU, cloud-image-utils, socat, asciidoctor,
+   │                    kramdown-asciidoc, gitleaks
+   └─ docs            asciidoctor, kramdown-asciidoc (kramdoc)
 ```
 
 | Image | Adds (uncompressed) | For |
@@ -39,9 +41,10 @@ ubuntu:26.04
 | `android-emulator` | 3.6 GB | devcontainers that run instrumented tests on an emulator |
 | `python` | 0.5 GB | the Python repositories, and their CI |
 | `ansible` | 0.2 GB | the Ansible repositories: lint, molecule, test VMs, docs |
+| `docs` | 50 MB | the documentation jobs of every repository: AsciiDoc |
 
-Each image stores only what it adds; the layers below are shared. All five
-together are about 6.7 GB on disk.
+Each image stores only what it adds; the layers below are shared. All six
+together are about 6.8 GB on disk.
 
 **Python.** `python` and `ansible` have two Pythons that need no download:
 Ubuntu 26.04's own `python3` (3.14) and a uv-managed 3.12. A project picks
@@ -69,6 +72,17 @@ Not here, deliberately:
   apps, NextLetter) have no lock file it could come from. `prek install` in a
   devcontainer makes it the git hook there. The Ansible repositories lock
   their own copy in `uv.lock`, which wins on their PATH.
+
+  The [OpenSpec](https://github.com/Fission-AI/OpenSpec) CLI is in `base`
+  for the same reason: every repository tracks its requirements, decisions
+  and development tasks under `openspec/` (the openspec-* skills in the
+  devcontainer, `openspec validate` in CI), and the Android apps have no npm
+  setup to lock it in. Its telemetry is off (`OPENSPEC_TELEMETRY=0`).
+
+  [Betterleaks](https://github.com/betterleaks/betterleaks), the successor of
+  gitleaks, is in `base` too: every repository is scanned for committed
+  secrets (`betterleaks git . --redact -v`). The `ansible` image keeps
+  gitleaks until the Ansible repositories have moved over.
 - **FreeToken's CUDA image.** Nothing to share.
 
 ### Tags
@@ -206,6 +220,32 @@ need their path set the same way if they are to be cached. uv and npm go by
 `$HOME` and need nothing. No `options: --user` is needed. Use the same digest as the
 devcontainer, so the two cannot drift apart; Renovate updates both in one
 pull request.
+
+### Documentation jobs
+
+The documentation is AsciiDoc, and the requirements and decisions are
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) under `openspec/`. The
+`openspec` is in every image, so the development containers can use it too;
+the `docs` image adds the AsciiDoc tools, so any repository checks both in a
+job of its own, whatever image it builds in:
+
+```yaml
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/drehtuer/docs:latest@sha256:…
+    steps:
+      - uses: actions/checkout@…
+      - run: openspec validate --all --strict --no-interactive
+      - run: asciidoctor --failure-level WARN --out-file /dev/null README.adoc
+```
+
+`kramdoc` converts Markdown (OpenSpec's specs, Claude's skills) to AsciiDoc,
+so a site renders it with the same tool as everything else. A repository
+that builds a site with Antora pins `@antora/cli` and
+`@antora/site-generator` in its own `package-lock.json` and runs `npm ci` in
+this image, as ansible-drehtuer does.
 
 ### Building from the host
 
