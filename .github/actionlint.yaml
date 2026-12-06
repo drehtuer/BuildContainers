@@ -1,0 +1,8 @@
+---
+# actionlint (a prek hook, see .pre-commit-config.yaml) checks `runs-on`
+# against the GitHub-hosted runner labels it knows. ubuntu-26.04 is one of
+# them on GitHub, but newer than actionlint 1.7.12's list; listed here so it
+# is not reported as unknown. Drop it once actionlint knows the label.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

@@ -3,7 +3,8 @@
 // `# renovate: datasource=... depName=...` comment on the line above (OpenSpec
 // and betterleaks in `base`, the doc tools and gitleaks in `ansible` and
 // `docs`; a tool in both images has the same depName, so one pull request
-// updates both).
+// updates both). Also the actionlint and zizmor hooks in
+// .pre-commit-config.yaml.
 //
 // Not covered, and updated by hand:
 //   * CMDLINE_TOOLS_BUILD in images/android/Dockerfile - a Google build
@@ -18,12 +19,23 @@
 // repositories then pick up as a new digest, so they are not automerged.
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
-  extends: ['config:recommended'],
+  extends: [
+    'config:recommended',
+    // Actions are referenced by commit SHA with the release as a comment,
+    // which zizmor requires. Renovate pins any action added by tag and moves
+    // SHA and comment together.
+    'helpers:pinGitHubActionDigests',
+  ],
   timezone: 'Europe/Berlin',
   // Before the weekly rebuild (Sunday 01:17 UTC), so a merged update goes
   // out with it.
   schedule: ['* 0-5 * * 6'],
   semanticCommits: 'disabled',
+  // Off by default in Renovate. It moves the `rev:` and `# frozen:` pins of
+  // the hooks; the builtin ones come with prek.
+  'pre-commit': {
+    enabled: true,
+  },
   customManagers: [
     {
       customType: 'regex',

@@ -357,8 +357,9 @@ repositories use goes into the image built on it.
 * *New SDK platform or build-tools?* Add it to `ANDROID_PACKAGES` when an
 app moves to it, and drop the ones no app uses anymore.
 
-Versions: Renovate keeps the Ubuntu digest, the uv image and the workflow
-actions current (link:{url-files}/renovate.json5[renovate.json5]). The Android
+Versions: Renovate keeps the Ubuntu digest, the uv image, the workflow
+actions and the actionlint and zizmor hooks in `.pre-commit-config.yaml`
+current (link:{url-files}/renovate.json5[renovate.json5]). The Android
 command-line tools (build number + SHA-256), the SDK packages and the Node.js
 major line are updated by hand; why is in the Renovate config.
 
