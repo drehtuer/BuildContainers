@@ -23,6 +23,8 @@ first (`compileSdk`, `buildToolsVersion`, their workflows) and say which ones in
 * `hadolint` and `shellcheck` must pass; an `ignore` gets a comment saying why.
 * The https://prek.j178.dev[prek] hygiene hooks in `.pre-commit-config.yaml` must pass too (CI:
 `.github/workflows/prek.yml`; locally `prek run --all-files`, or `prek install` for the git hook).
+They include the workflow linters actionlint and zizmor: actions pinned to a commit with the
+release as a comment, and an `ignore` gets a comment saying why, as above.
 
 == Testing a change
 
