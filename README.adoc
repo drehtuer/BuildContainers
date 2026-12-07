@@ -243,7 +243,7 @@ example) builds a thin image on top of it in its own `.devcontainer/Dockerfile`:
 ----
 FROM ghcr.io/drehtuer/android:latest@sha256:…
 USER root
-RUN sdkmanager --install "ndk;30.0.16248370" "cmake;4.1.2" > /dev/null \
+RUN android --no-metrics --sdk="${ANDROID_HOME}" sdk install ndk/30.0.16248370 cmake/4.1.2 > /dev/null \
  && rm -rf /root/.android \
  && chgrp -R toolchain "${ANDROID_HOME}" && chmod -R g+rwX "${ANDROID_HOME}"
 USER builder

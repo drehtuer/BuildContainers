@@ -7,7 +7,7 @@
 #
 # The SDK holds every platform and build-tools version the apps currently
 # compile with. A component missing here is not a dead end: the licences are
-# accepted and the SDK is writable for the group `toolchain`, which builder
+# accepted (installing writes them) and the SDK is writable for the group `toolchain`, which builder
 # is in, so AGP downloads it on first use. Add it here once more than one repository needs
 # it, so it is downloaded once instead of on every CI run.
 #
@@ -24,7 +24,8 @@ USER root
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-# Build number of the command-line tools (sdkmanager). Google publishes no
+# Build number of the command-line tools (`android`, and the deprecated
+# `sdkmanager` that wraps it). Google publishes no
 # checksum next to the download, so a new build means a new SHA-256, taken
 # from the downloaded zip by hand.
 ARG CMDLINE_TOOLS_BUILD=16111833
@@ -34,9 +35,10 @@ ARG CMDLINE_TOOLS_SHA256=0877a1d048fe4a24efe2eff536ca4223f7adeb58648bb81909d33c4
 #   37.0   NextAlarmApp, dInfinityApp     build-tools 37.0.0  NextAlarmApp
 #   37.1   ShotgunApp                     build-tools 36.0.0  NextGalleryApp
 #   37.2   NextGalleryApp, podsiloApp
+# `android sdk` spells package ids with `/` where sdkmanager used `;`.
 ARG ANDROID_PACKAGES="platform-tools \
-    platforms;android-37.0 platforms;android-37.1 platforms;android-37.2 \
-    build-tools;36.0.0 build-tools;37.0.0"
+    platforms/android-37.0 platforms/android-37.1 platforms/android-37.2 \
+    build-tools/36.0.0 build-tools/37.0.0"
 
 # GRADLE_USER_HOME is set explicitly because in a GitHub Actions `container:`
 # job $HOME is /github/home while Java's user.home comes from /etc/passwd
@@ -70,14 +72,15 @@ RUN curl --proto '=https' -fsSL -o /tmp/clt.zip \
  && unzip -q /tmp/clt.zip -d /tmp/clt \
  && mv /tmp/clt/cmdline-tools "${ANDROID_HOME}/cmdline-tools/latest" \
  && rm -rf /tmp/clt /tmp/clt.zip \
- # `yes` dies of SIGPIPE once sdkmanager stops reading, which pipefail
- # would turn into a failed build.
- && (yes || true) | sdkmanager --licenses > /dev/null \
+ # `android` directly, not sdkmanager: --no-metrics is an option of
+ # `android` itself and sdkmanager cannot pass it. Without it every call
+ # leaves `android-cli upload-metrics` running in the background, writing
+ # into ~/.android while the rm below deletes it ("Directory not empty").
  # shellcheck disable=SC2086 # the package list is meant to be split
- && sdkmanager --install ${ANDROID_PACKAGES} > /dev/null \
- && sdkmanager --list_installed \
- # sdkmanager unpacks a copy of itself into ~/.android (341 MB for root);
- # it recreates that on demand, for whichever user runs it.
+ && android --no-metrics --sdk="${ANDROID_HOME}" sdk install ${ANDROID_PACKAGES} > /dev/null \
+ && android --no-metrics --sdk="${ANDROID_HOME}" sdk list \
+ # `android` downloads and unpacks itself into ~/.android (341 MB for
+ # root); it recreates that on demand, for whichever user runs it.
  && rm -rf /root/.android /tmp/* \
  && chgrp -R toolchain "${ANDROID_HOME}" \
  && chmod -R g+rwX "${ANDROID_HOME}" \

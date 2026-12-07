@@ -21,7 +21,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 
 # The automated-test (ATD) image: no Play Store, no launcher, made to run
 # headless. Its API level is the one the apps target.
-ARG SYSTEM_IMAGE="system-images;android-37.0;google_atd;x86_64"
+ARG SYSTEM_IMAGE="system-images/android-37.0/google_atd/x86_64"
 
 ENV PATH="${ANDROID_HOME}/emulator:${PATH}"
 
@@ -49,8 +49,9 @@ RUN apt-get update \
         libxrandr2 \
         libxtst6 \
  && rm -rf /var/lib/apt/lists/* \
- && sdkmanager --install emulator "${SYSTEM_IMAGE}" > /dev/null \
- && sdkmanager --list_installed \
+ # --no-metrics: see the android image, the same race with the rm below.
+ && android --no-metrics --sdk="${ANDROID_HOME}" sdk install emulator "${SYSTEM_IMAGE}" > /dev/null \
+ && android --no-metrics --sdk="${ANDROID_HOME}" sdk list \
  && rm -rf /root/.android /tmp/* \
  && chgrp -R toolchain "${ANDROID_HOME}/emulator" "${ANDROID_HOME}/system-images" \
  && chmod -R g+rwX "${ANDROID_HOME}/emulator" "${ANDROID_HOME}/system-images"
