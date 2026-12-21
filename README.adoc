@@ -49,6 +49,10 @@ ubuntu:26.04
    │  └─ ansible      + QEMU, cloud-image-utils, socat, asciidoctor,
    │                    kramdown-asciidoc, gitleaks
    └─ docs            asciidoctor, kramdown-asciidoc (kramdoc)
+
+ubuntu:26.04
+└─ ubuntu-systemd     systemd as PID 1, D-Bus, python3, python3-apt,
+                      sudo: the target of molecule scenarios
 ----
 
 |===
@@ -77,10 +81,14 @@ ubuntu:26.04
 | `docs`
 | 50 MB
 | the documentation jobs of every repository: AsciiDoc
+
+| `ubuntu-systemd`
+| 50 MB
+| the containers molecule tests Ansible roles in; not a build container
 |===
 
-Each image stores only what it adds; the layers below are shared. All six
-together are about 6.8 GB on disk.
+Each image stores only what it adds; the layers below are shared. The six
+build images together are about 6.8 GB on disk.
 
 *Python.* `python` and `ansible` have two Pythons that need no download:
 Ubuntu 26.04's own `python3` (3.14) and a uv-managed 3.12. A project picks

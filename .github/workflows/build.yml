@@ -94,7 +94,7 @@ jobs:
           {
             echo "| Image | Digest |"
             echo "| --- | --- |"
-            for i in base android android-emulator python ansible docs; do
+            for i in base android android-emulator python ansible docs ubuntu-systemd; do
               d="$(docker buildx imagetools inspect "ghcr.io/drehtuer/${i}:latest" --format '{{json .Manifest.Digest}}' | tr -d '"')"
               echo "| \`ghcr.io/drehtuer/${i}:latest\` | \`${d}\` |"
             done
@@ -206,3 +206,44 @@ jobs:
           printf '# Probe\n\nHello.\n' > probe.md
           kramdoc --output probe-md.adoc probe.md
           grep -q '^= Probe' probe-md.adoc
+
+  # ubuntu-systemd is a molecule target, not a build container: started
+  # the way a scenario starts it, it has to boot systemd to the end and
+  # have what Ansible modules run with.
+  verify-systemd:
+    needs: build
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    env:
+      IMAGE: ghcr.io/drehtuer/ubuntu-systemd:${{ needs.build.outputs.date-tag }}
+    steps:
+      - name: Boots systemd
+        run: |
+          set -eu
+          docker run -d --name target --privileged --cgroupns host \
+            -v /sys/fs/cgroup:/sys/fs/cgroup:rw "${IMAGE}"
+          test "$(docker exec target ps -o comm= -p 1)" = systemd
+          # systemctl talks to systemd over D-Bus, which takes a few
+          # seconds to come up; before that every call fails.
+          for _ in $(seq 60); do
+            docker exec target test -S /run/dbus/system_bus_socket && break
+            sleep 1
+          done
+          # The image masks the units a container cannot run, so anything
+          # short of running is a unit that broke.
+          state="$(docker exec target systemctl is-system-running --wait || true)"
+          echo "system state: ${state}"
+          if [ "${state}" != running ]; then
+            docker exec target systemctl --failed --no-pager || true
+            exit 1
+          fi
+      - name: Has what Ansible modules need
+        run: |
+          set -eu
+          docker exec target python3 -c 'import apt, sys; print(sys.version)'
+          docker exec target sudo -n true
+          docker exec target busctl --system status > /dev/null
+      - name: Remove the target
+        if: ${{ always() }}
+        run: docker rm -f target || true
