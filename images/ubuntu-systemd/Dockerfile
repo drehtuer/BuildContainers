@@ -32,35 +32,33 @@ ENV LANG=C.UTF-8
 
 # DL3008: apt packages are deliberately not pinned. The weekly rebuild is what
 # brings Ubuntu's security updates; the base image's digest pins the release.
+#
+# Then the units a container cannot run go: udev fails without /dev access
+# of its own, getty would wait for a console that never comes, and
+# systemd-modules-load cannot load kernel modules into the host's kernel.
+# Without them the system comes up `running` rather than `degraded`, so a
+# unit a role breaks stands out.
 # hadolint ignore=DL3008
 RUN apt-get update \
  && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends \
-        systemd \
-        systemd-sysv \
+        ca-certificates \
         dbus \
+        iproute2 \
         python3 \
         python3-apt \
         sudo \
-        iproute2 \
-        ca-certificates \
- && rm -rf /var/lib/apt/lists/*
-
-# Units that need hardware or a terminal a container does not have: udev
-# fails without /dev access of its own, getty would wait for a console
-# that never comes, and systemd-modules-load cannot load kernel modules
-# into the host's kernel. Without them the system comes up `running`
-# rather than `degraded`, so a unit a role breaks stands out.
-RUN rm -f /lib/systemd/system/systemd*udev* /lib/systemd/system/getty.target \
+        systemd \
+        systemd-sysv \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -f /lib/systemd/system/systemd*udev* /lib/systemd/system/getty.target \
  && ln -s /dev/null /etc/systemd/system/systemd-modules-load.service
 
 # systemd needs these writable and its own rather than the image's layers:
 # each container gets a fresh anonymous volume for them.
 VOLUME ["/sys/fs/cgroup", "/tmp", "/run"]
 
-# A target is driven as root by the docker connection; there is no user
-# to switch to.
-# hadolint ignore=DL3002
-USER root
-
+# No USER: the image runs as root, the default. systemd has to be PID 1
+# as root, and the docker connection drives the target as root; there is
+# no user to switch to.
 CMD ["/lib/systemd/systemd"]
