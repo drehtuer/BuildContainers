@@ -11,8 +11,9 @@ image on the pull request, nothing is pushed until it is merged.
 
 == Images
 
-* `base` is in every image. Only what every repository needs goes there; anything else goes into the
-image built on it.
+* `base` is in every build image. Only what every repository needs goes there; anything else goes into
+the image built on it. `ubuntu-systemd` is the exception on purpose: a molecule target, built on
+`ubuntu:26.04`, running as root with full sudo. Do not move it onto `base` or `builder`.
 * Set permissions and remove caches in the same `RUN` that creates the files. A later layer stores the
 files a second time.
 * A version that has a datasource gets a `+# renovate: datasource=... depName=...+` comment on the line

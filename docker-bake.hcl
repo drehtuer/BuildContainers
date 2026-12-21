@@ -4,7 +4,7 @@
 #     docker buildx bake android        # one image (and what it is built on)
 #
 # The images build on each other (base -> android -> android-emulator,
-# base -> python -> ansible, base -> docs). `FROM base` in a Dockerfile is resolved to the `base`
+# base -> python -> ansible, base -> docs; ubuntu-systemd stands alone). `FROM base` in a Dockerfile is resolved to the `base`
 # target of this file through `contexts`, not pulled from a registry, so a
 # change to base is tested together with everything built on it, and the
 # images pushed from one run share their lower layers byte for byte.
@@ -33,7 +33,7 @@ function "tags" {
 }
 
 group "default" {
-  targets = ["base", "android", "android-emulator", "python", "ansible", "docs"]
+  targets = ["base", "android", "android-emulator", "python", "ansible", "docs", "ubuntu-systemd"]
 }
 
 target "_common" {
@@ -102,5 +102,16 @@ target "docs" {
   tags     = tags("docs")
   labels = {
     "org.opencontainers.image.description" = "base + asciidoctor and kramdown-asciidoc, for the documentation of every repository"
+  }
+}
+
+# Not built on base: a test target, not a build container (see its
+# Dockerfile).
+target "ubuntu-systemd" {
+  inherits = ["_common"]
+  context  = "images/ubuntu-systemd"
+  tags     = tags("ubuntu-systemd")
+  labels = {
+    "org.opencontainers.image.description" = "Ubuntu 26.04 booting systemd as PID 1, the target of molecule scenarios"
   }
 }

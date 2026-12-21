@@ -49,6 +49,10 @@ ubuntu:26.04
    │  └─ ansible      + QEMU, cloud-image-utils, socat, asciidoctor,
    │                    kramdown-asciidoc, gitleaks
    └─ docs            asciidoctor, kramdown-asciidoc (kramdoc)
+
+ubuntu:26.04
+└─ ubuntu-systemd     systemd as PID 1, D-Bus, python3, python3-apt,
+                      sudo: the target of molecule scenarios
 ----
 
 |===
@@ -77,10 +81,14 @@ ubuntu:26.04
 | `docs`
 | 50 MB
 | the documentation jobs of every repository: AsciiDoc
+
+| `ubuntu-systemd`
+| 50 MB
+| the containers molecule tests Ansible roles in; not a build container
 |===
 
-Each image stores only what it adds; the layers below are shared. All six
-together are about 6.8 GB on disk.
+Each image stores only what it adds; the layers below are shared. The six
+build images together are about 6.8 GB on disk.
 
 *Python.* `python` and `ansible` have two Pythons that need no download:
 Ubuntu 26.04's own `python3` (3.14) and a uv-managed 3.12. A project picks
@@ -145,9 +153,14 @@ offers them in every repository on Monday morning.
 
 == Using an image
 
-=== Conventions every image follows
+=== Conventions every build image follows
 
-* *Builds never run as root.* Every image's user is *`builder`*, home
+These hold for the build images, everything built on `base`.
+`ubuntu-systemd` is no build container and follows none of them: it runs
+as root, has `sudo` without limits for Ansible's `become`, and has neither
+`base` nor `openspec` (see <<molecule-targets>>).
+
+* *Builds never run as root.* Every build image's user is *`builder`*, home
 `/home/builder`, uid *1001*: the GitHub-hosted runner's user, which owns
 the workspace of a `container:` job, so `actions/checkout` can write to it.
 Locally the devcontainer CLI changes builder's UID to the host user's
@@ -160,7 +173,7 @@ and the devcontainer stop being the same.
 builder is in: the Android SDK and uv's Pythons are writable for it. A
 group of its own because the UID remapping also changes builder's primary
 group, and the membership in `toolchain` survives that.
-* [[cache-volumes,Cache volumes]]*Cache volumes.* Because every image has the same user and home,
+* [[cache-volumes,Cache volumes]]*Cache volumes.* Because every build image has the same user and home,
 the repositories mount the _same_ named volumes instead of one per
 repository, except for Gradle (see below). The directories exist in the
 image and belong to builder, so a new volume starts out with the right
@@ -282,7 +295,7 @@ pull request.
 
 The documentation is AsciiDoc, and the requirements and decisions are
 https://github.com/Fission-AI/OpenSpec[OpenSpec] under `openspec/`. The
-`openspec` is in every image, so the development containers can use it too;
+`openspec` is in every build image, so the development containers can use it too;
 the `docs` image adds the AsciiDoc tools, so any repository checks both in a
 job of its own, whatever image it builds in:
 
@@ -324,6 +337,31 @@ A plain `+docker run -v "$PWD":/workspace ...+` works too, but runs as uid
 1001, so the build output in your checkout would belong to a user that does
 not exist on the host.
 
+[#molecule-targets]
+=== Molecule targets
+
+`ubuntu-systemd` is the host an Ansible role is tested on, not the
+container it is tested from: molecule runs in `ansible` (or the
+repository's own environment) and starts `ubuntu-systemd` next to it with
+the docker driver. systemd has to be PID 1, so a scenario starts it like
+this:
+
+[,yaml]
+----
+platforms:
+  - name: instance
+    image: ghcr.io/drehtuer/ubuntu-systemd:latest
+    command: /lib/systemd/systemd
+    privileged: true
+    cgroupns_mode: host
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    pre_build_image: true
+----
+
+It runs as root, and the docker connection drives it as root; `sudo` is
+there for roles that `become` another user.
+
 == Changing an image
 
 [,sh]
@@ -352,8 +390,10 @@ for the same reason.
 * *Install as root, end as builder.* An image built on another starts with
 `USER root` and ends with `USER builder`; whatever builder must be able to
 write goes to the group `toolchain`.
-* *`base` stays small.* It is in every image: something only some
-repositories use goes into the image built on it.
+* *`base` stays small.* It is in every build image: something only some
+repositories use goes into the image built on it. `ubuntu-systemd` is
+built on `ubuntu:26.04` directly, since a molecule target has no use for
+base's developer tools.
 * *New SDK platform or build-tools?* Add it to `ANDROID_PACKAGES` when an
 app moves to it, and drop the ones no app uses anymore.
 
