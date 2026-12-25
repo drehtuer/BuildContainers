@@ -10,6 +10,8 @@
 #   - The documentation toolchain both use: asciidoctor and
 #     kramdown-asciidoc (Ruby). Antora comes from each project's npm setup.
 #   - gitleaks, for scanning a repository that holds a vault.
+#   - Opengrep, OSV-Scanner and reviewdog: the security checks on a pull
+#     request. None of them is a Python package.
 #
 # Not here: ansible-core, ansible-lint, yamllint, molecule and the
 # collections. Each repository pins them in its own lock file and installs
@@ -35,6 +37,16 @@ ARG ASCIIDOCTOR_VERSION=2.0.26
 ARG KRAMDOWN_ASCIIDOC_VERSION=2.1.1
 # renovate: datasource=github-releases depName=gitleaks/gitleaks
 ARG GITLEAKS_VERSION=v8.30.1
+# renovate: datasource=github-releases depName=google/osv-scanner
+ARG OSV_SCANNER_VERSION=v2.8.1
+# renovate: datasource=github-releases depName=reviewdog/reviewdog
+ARG REVIEWDOG_VERSION=v0.21.3
+# Opengrep publishes no checksum file, so the sha256 of opengrep_linux_x86 is
+# pinned here. This datasource looks it up in the new release, so Renovate
+# moves both lines together.
+# renovate: datasource=github-release-attachments depName=opengrep/opengrep
+ARG OPENGREP_VERSION=v2.2.0
+ARG OPENGREP_SHA256=c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -67,5 +79,34 @@ RUN v="${GITLEAKS_VERSION#v}" \
  && tar -xzf /tmp/gitleaks.tar.gz -C /usr/local/bin gitleaks \
  && rm -f /tmp/gitleaks.tar.gz \
  && gitleaks version
+
+# The scanners for pull requests. OSV-Scanner and reviewdog are checked
+# against the checksum file of their release, like gitleaks above.
+RUN base="https://github.com/google/osv-scanner/releases/download/${OSV_SCANNER_VERSION}" \
+ && curl --proto '=https' -fsSL -o /tmp/osv-scanner "${base}/osv-scanner_linux_amd64" \
+ && sum="$(curl --proto '=https' -fsSL "${base}/osv-scanner_SHA256SUMS" \
+           | awk '$2 == "osv-scanner_linux_amd64" { print $1 }')" \
+ && test -n "${sum}" \
+ && echo "${sum}  /tmp/osv-scanner" | sha256sum --check --quiet - \
+ && install -m 0755 /tmp/osv-scanner /usr/local/bin/osv-scanner \
+ && rm -f /tmp/osv-scanner \
+ && osv-scanner --version
+
+RUN f="reviewdog_${REVIEWDOG_VERSION#v}_Linux_x86_64.tar.gz" \
+ && base="https://github.com/reviewdog/reviewdog/releases/download/${REVIEWDOG_VERSION}" \
+ && curl --proto '=https' -fsSL -o /tmp/reviewdog.tar.gz "${base}/${f}" \
+ && sum="$(curl --proto '=https' -fsSL "${base}/checksums.txt" \
+           | awk -v f="${f}" '$2 == f { print $1 }')" \
+ && test -n "${sum}" \
+ && echo "${sum}  /tmp/reviewdog.tar.gz" | sha256sum --check --quiet - \
+ && tar -xzf /tmp/reviewdog.tar.gz -C /usr/local/bin reviewdog \
+ && rm -f /tmp/reviewdog.tar.gz \
+ && reviewdog -version
+
+RUN base="https://github.com/opengrep/opengrep/releases/download/${OPENGREP_VERSION}" \
+ && curl --proto '=https' -fsSL -o /tmp/opengrep "${base}/opengrep_linux_x86" \
+ && echo "${OPENGREP_SHA256}  /tmp/opengrep" | sha256sum --check --quiet - \
+ && install -m 0755 /tmp/opengrep /usr/local/bin/opengrep \
+ && rm -f /tmp/opengrep
 
 USER builder

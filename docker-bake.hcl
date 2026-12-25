@@ -91,7 +91,7 @@ target "ansible" {
   contexts = { python = "target:python" }
   tags     = tags("ansible")
   labels = {
-    "org.opencontainers.image.description" = "python + QEMU/cloud-image tools, asciidoctor, kramdown-asciidoc, gitleaks, for the Ansible repositories"
+    "org.opencontainers.image.description" = "python + QEMU/cloud-image tools, asciidoctor, kramdown-asciidoc, gitleaks, opengrep, osv-scanner, reviewdog, for the Ansible repositories"
   }
 }
 

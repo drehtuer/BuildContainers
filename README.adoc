@@ -47,7 +47,8 @@ ubuntu:26.04
    ├─ python          uv, Python 3.14 (Ubuntu's) and 3.12 (uv-managed),
    │  │               build-essential, rsync, sshpass
    │  └─ ansible      + QEMU, cloud-image-utils, socat, asciidoctor,
-   │                    kramdown-asciidoc, gitleaks
+   │                    kramdown-asciidoc, gitleaks, opengrep,
+   │                    osv-scanner, reviewdog
    └─ docs            asciidoctor, kramdown-asciidoc (kramdoc)
 
 ubuntu:26.04
@@ -109,7 +110,8 @@ molecule or detekt. They come from each project's lock file or build, so a
 repository moves to a new version when it is ready and Renovate updates
 them there; `uv sync` installs them from the shared `uv-cache` in seconds.
 The `ansible` image holds only what pip cannot install: QEMU for test VMs,
-the Ruby doc tools, gitleaks.
+the Ruby doc tools, gitleaks, and the pull request scanners Opengrep,
+OSV-Scanner and reviewdog.
 +
 https://prek.j178.dev[prek] is the exception, in `base`: every repository
 runs its `.pre-commit-config.yaml` with it, and most of them (the Android

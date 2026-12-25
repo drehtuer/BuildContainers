@@ -34,7 +34,8 @@ In scope, because it is decided here:
   the wrong user or group, is a vulnerability.
 - **What goes into the images.** Base image, tool and package versions,
   apt repositories and their keys, and the checksums downloads are verified
-  against (the Android command-line tools, gitleaks, betterleaks). A
+  against (the Android command-line tools, gitleaks, betterleaks, Opengrep,
+  OSV-Scanner, reviewdog). A
   download that is not verified, or a pin that does not pin, is in scope.
 - **Secrets in the images or their layers**, and in this repository's
   history.
