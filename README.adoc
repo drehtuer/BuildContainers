@@ -294,6 +294,37 @@ need their path set the same way if they are to be cached. uv and npm go by
 devcontainer, so the two cannot drift apart; Renovate updates both in one
 pull request.
 
+[#package-cache]
+=== Package cache
+
+The Forgejo runners send package downloads through a cache of ours
+(Artifact Keeper), which GitHub and the devcontainers cannot reach. The
+images are the same in all three places, so nothing in them uses the cache
+by itself: the runner switches it on with variables it sets for every job
+(ansible-drehtuer, `roles/forgejo_runner`).
+
+|===
+| Variable | Read by
+
+| `ARTIFACT_KEEPER_URL`
+| the `android` image's Gradle init script
+(`~/.gradle/init.d/artifact-keeper.init.gradle`), which then replaces the
+addresses of Maven Central, Google's repository and the Gradle Plugin
+Portal, and its `~/.m2/settings.xml`
+
+| `ARTIFACT_KEEPER_MIRROR_OF`
+| `~/.m2/settings.xml`: which repositories Maven replaces, `*` for all.
+Unset, the mirror applies to none
+
+| `NPM_CONFIG_REGISTRY`, `PIP_INDEX_URL`
+| npm and pip themselves; nothing in the images
+|===
+
+A devcontainer's Gradle volume that already exists hides the init script,
+which changes nothing there. uv is not sent through the cache: it downloads
+from the addresses in `uv.lock`, and rejects a lock file made against
+another index.
+
 === Documentation jobs
 
 The documentation is AsciiDoc, and the requirements and decisions are

@@ -86,4 +86,15 @@ RUN curl --proto '=https' -fsSL -o /tmp/clt.zip \
  && chmod -R g+rwX "${ANDROID_HOME}" \
  && find "${ANDROID_HOME}" -type d -exec chmod g+s {} +
 
+# The package cache of the Forgejo runners, for Gradle and Maven. Both files do
+# nothing unless the runner sets ARTIFACT_KEEPER_URL (README.adoc, "Package
+# cache"). In builder's home because neither tool reads a system-wide file
+# without being told to. The directories first: COPY would create them with
+# the files' mode, which nobody can enter.
+RUN install -d -o builder -g builder /home/builder/.gradle/init.d /home/builder/.m2
+COPY --chown=builder:builder --chmod=0644 artifact-keeper.init.gradle \
+     /home/builder/.gradle/init.d/artifact-keeper.init.gradle
+COPY --chown=builder:builder --chmod=0644 maven-settings.xml \
+     /home/builder/.m2/settings.xml
+
 USER builder
