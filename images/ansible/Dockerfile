@@ -5,8 +5,12 @@
 #
 #   - QEMU and cloud-init tooling, to boot a disposable VM from a cloud image
 #     and run a playbook against an empty machine (`--device=/dev/kvm` and
-#     `sudo host-access` in the devcontainer). Molecule's Docker driver needs
-#     nothing extra: the Docker CLI is in base.
+#     `sudo host-access` in the devcontainer).
+#   - Podman, for molecule in CI jobs that get no engine from outside: a
+#     Forgejo runner mounts no socket into a job, so the job starts
+#     `podman system service` itself and points DOCKER_HOST at it. Where a
+#     Docker socket is mounted, as in the devcontainers, the Docker CLI from
+#     base is all molecule needs.
 #   - The documentation toolchain both use: asciidoctor and
 #     kramdown-asciidoc (Ruby). Antora comes from each project's npm setup.
 #   - gitleaks, for scanning a repository that holds a vault.
@@ -52,11 +56,20 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # DL3008: apt packages are deliberately not pinned. The weekly rebuild is what
 # brings Ubuntu's security updates; the base image's digest pins the release.
+# aardvark-dns to nftables: what Podman only recommends. Without nft no
+# container gets a network, and fuse-overlayfs is its storage inside another
+# container, where the kernel's overlay refuses.
 # hadolint ignore=DL3008
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
+        aardvark-dns \
         cloud-image-utils \
+        crun \
+        fuse-overlayfs \
         iputils-ping \
+        netavark \
+        nftables \
+        podman \
         qemu-system-x86 \
         qemu-utils \
         ruby \
