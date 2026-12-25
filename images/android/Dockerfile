@@ -34,7 +34,7 @@ ARG CMDLINE_TOOLS_SHA256=0877a1d048fe4a24efe2eff536ca4223f7adeb58648bb81909d33c4
 # What the apps compile with (compileSdk, buildToolsVersion), 2026-11:
 #   37.0   NextAlarmApp, dInfinityApp     build-tools 37.0.0  NextAlarmApp
 #   37.1   ShotgunApp                     build-tools 36.0.0  NextGalleryApp
-#   37.2   NextGalleryApp, podsiloApp
+#   37.2   NextGalleryApp, NextPodApp
 # `android sdk` spells package ids with `/` where sdkmanager used `;`.
 ARG ANDROID_PACKAGES="platform-tools \
     platforms/android-37.0 platforms/android-37.1 platforms/android-37.2 \
@@ -55,7 +55,7 @@ ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tool
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # The full JDK, not -headless: AGP processes PNGs through java.awt/ImageIO,
-# and podsiloApp's build needed the full package for it.
+# and NextPodApp's build needed the full package for it.
 # DL3008: apt packages are deliberately not pinned. The weekly rebuild is what
 # brings Ubuntu's security updates; the base image's digest pins the release.
 # hadolint ignore=DL3008
