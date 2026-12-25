@@ -192,6 +192,9 @@ jobs:
           asciidoctor --version
           kramdoc --version
           gitleaks version
+          opengrep --version
+          osv-scanner --version
+          reviewdog -version
 
       # Renders a page and converts Markdown as builder: the tools run and
       # can write where they must.
