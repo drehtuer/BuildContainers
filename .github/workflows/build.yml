@@ -159,6 +159,32 @@ jobs:
           sdkmanager --list_installed
           touch "${ANDROID_HOME}/.probe" && rm "${ANDROID_HOME}/.probe"
 
+      # The runners' package cache is off unless ARTIFACT_KEEPER_URL is set,
+      # and used if it is (README.adoc, "Package cache"). The address does
+      # not exist: only where Gradle would go is checked.
+      - name: Gradle uses the package cache only when told to
+        if: ${{ matrix.image == 'android' }}
+        run: |
+          set -eu
+          test -r "${GRADLE_USER_HOME}/init.d/artifact-keeper.init.gradle"
+          test -r /home/builder/.m2/settings.xml
+          v=9.9.4
+          cd "$(mktemp -d)"
+          curl --proto '=https' -fsSL -o gradle.zip "https://services.gradle.org/distributions/gradle-${v}-bin.zip"
+          echo "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b  gradle.zip" | sha256sum --check --quiet -
+          unzip -q gradle.zip
+          cat > settings.gradle <<'EOF'
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          gradle.settingsEvaluated { s ->
+              s.dependencyResolutionManagement.repositories.each { println "repo ${it.url}" }
+          }
+          EOF
+          off="$("gradle-${v}/bin/gradle" -q help | grep '^repo ')"
+          on="$(ARTIFACT_KEEPER_URL=https://cache.invalid "gradle-${v}/bin/gradle" -q help | grep '^repo ')"
+          printf 'off:\n%s\non:\n%s\n' "${off}" "${on}"
+          test "$(grep -c cache.invalid <<< "${off}")" = 0
+          test "$(grep -c '^repo https://cache.invalid/maven/maven/$' <<< "${on}")" = 2
+
       - name: uv provides Python 3.12
         if: ${{ matrix.image == 'python' || matrix.image == 'ansible' }}
         run: |
