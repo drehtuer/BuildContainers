@@ -202,7 +202,7 @@ one Gradle home therefore block each other: a build waits for the other
 container's daemon, which never hears the request, and fails after 60 s
 with "Timeout waiting to lock". Gradle does not support sharing a writable
 Gradle home between containers, so each repository mounts its own volume
-(`nextalarm-gradle`, `podsilo-gradle`, ...), at the cost of downloading its
+(`nextalarm-gradle`, `nextpod-gradle`, ...), at the cost of downloading its
 dependencies once more. Builds inside the _same_ container share
 localhost and can run in parallel.
 
