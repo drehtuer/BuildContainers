@@ -188,6 +188,9 @@ jobs:
         run: |
           set -eu
           qemu-system-x86_64 --version
+          podman --version
+          nft --version
+          fuse-overlayfs --version
           cloud-localds --help > /dev/null
           asciidoctor --version
           kramdoc --version
