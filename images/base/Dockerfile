@@ -94,7 +94,7 @@ COPY --chmod=0755 host-access.sh /usr/local/bin/host-access
 # A static binary from prek's own image, pinned by digest like uv in
 # `python`; Renovate proposes new ones. The Ansible repositories also lock
 # prek in uv.lock, whose copy in .venv comes first on their PATH.
-COPY --from=ghcr.io/j178/prek:0.6.0@sha256:6d80b24dcfbe17f47e239eff22f2c3d1ad1bb25a53cb971dd74389ae49fb508b \
+COPY --from=ghcr.io/j178/prek:0.6.2@sha256:9bb54ea90e8d05c35700e73f5b1d4cb268b30f28f020943b0cabfd96e684c003 \
      /prek /usr/local/bin/prek
 
 # The OpenSpec CLI (https://github.com/Fission-AI/OpenSpec): every repository
