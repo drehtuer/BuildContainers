@@ -182,8 +182,8 @@ jobs:
           off="$("gradle-${v}/bin/gradle" -q help | grep '^repo ')"
           on="$(ARTIFACT_KEEPER_URL=https://cache.invalid "gradle-${v}/bin/gradle" -q help | grep '^repo ')"
           printf 'off:\n%s\non:\n%s\n' "${off}" "${on}"
-          test "$(grep -c cache.invalid <<< "${off}")" = 0
-          test "$(grep -c '^repo https://cache.invalid/maven/maven/$' <<< "${on}")" = 2
+          test "$(printf '%s\n' "${off}" | grep -c cache.invalid)" = 0
+          test "$(printf '%s\n' "${on}" | grep -c '^repo https://cache.invalid/maven/maven/$')" = 2
 
       - name: uv provides Python 3.12
         if: ${{ matrix.image == 'python' || matrix.image == 'ansible' }}
